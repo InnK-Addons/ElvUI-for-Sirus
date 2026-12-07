@@ -44,6 +44,8 @@ local function OnEvent(self)
 end
 
 local function OnEnter()
+	if db and db.disableTooltip then return end
+
 	DT.tooltip:ClearLines()
 
 	DT.tooltip:AddDoubleLine(STAT_EXPERTISE, format(ttStr, expertise, offhandExpertise), 1, 1, 1)
