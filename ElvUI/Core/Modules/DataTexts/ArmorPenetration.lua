@@ -24,6 +24,8 @@ local function OnEvent(self)
 end
 
 local function OnEnter()
+	if db and db.disableTooltip then return end
+
 	DT.tooltip:ClearLines()
 
 	DT.tooltip:AddDoubleLine(L["Armor Penetration"], format('%d (%.2f%%)', APRating, APPercent), 1, 1, 1)
