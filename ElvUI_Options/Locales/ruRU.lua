@@ -546,6 +546,7 @@ L["Display guild ranks if a unit is guilded."] = "Отображать ранг 
 L["Display how many of a certain item you have in your possession."] = "Отображать количество предметов в сумках."
 L["Display icon on arena frame indicating the units talent specialization or the units faction if inside a battleground."] = "Отображать иконку на рамках арены, показывающую специализацию или фракцию на полях боя."
 L["Display In Main Tooltip"] = "Отображать в основной подсказке"
+L["Disable Tooltip"] = "Отключить подсказку"
 L["Display Interrupt Source"] = "Источник прерывания"
 L["Display Item Info"] = "Отображать информация предмета"
 L["Display Item Level"] = "Отображать уровень предметов"
