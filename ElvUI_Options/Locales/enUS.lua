@@ -1201,6 +1201,7 @@ L["Not Trivial"] = true
 L["Not Usable"] = true
 L["NPC"] = true
 L["Num Rows"] = true
+L["Number"] = true
 L["Number Allowed"] = true
 L["Number of DataTexts"] = true
 L["Number of Groups"] = true
