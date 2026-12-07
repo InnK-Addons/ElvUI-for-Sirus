@@ -79,7 +79,7 @@ local function SelectLanguage(name)
 end
 
 local function BuildMenu()
-	local menu = { { text = 'Смена языка', isTitle = true, notCheckable = true } }
+	local menu = { { text = L["Language Switcher"], isTitle = true, notCheckable = true } }
 
 	tinsert(menu, {
 		text = L["Default"],
@@ -100,12 +100,12 @@ end
 
 local function OnEnter()
 	DT.tooltip:ClearLines()
-	DT.tooltip:AddLine('Смена языка', 1, 1, 1)
+	DT.tooltip:AddLine(L["Language Switcher"], 1, 1, 1)
 	DT.tooltip:AddLine(' ')
-	DT.tooltip:AddDoubleLine('Текущий язык:', selectedLanguage or L["Default"], 1, 1, 1, 1, 1, 0)
+	DT.tooltip:AddDoubleLine(L["Current language:"], selectedLanguage or L["Default"], 1, 1, 1, 1, 1, 0)
 	DT.tooltip:AddLine(' ')
-	DT.tooltip:AddLine('|cFFffffffЛКМ:|r выбрать язык из списка')
-	DT.tooltip:AddLine('|cFFffffffПКМ:|r сбросить на язык по умолчанию')
+	DT.tooltip:AddLine('|cFFffffff' .. L["Left Click:"] .. '|r ' .. L["Select language from the list"])
+	DT.tooltip:AddLine('|cFFffffff' .. L["Right Click:"] .. '|r ' .. L["Reset to default language"])
 
 	DT.tooltip:Show()
 end
@@ -124,4 +124,4 @@ local function ApplySettings(_, value)
 	hex = value or '|cff00b3ff'
 end
 
-DT:RegisterDatatext('LanguageSwitcher', nil, { 'PLAYER_ENTERING_WORLD' }, OnEvent, nil, OnClick, OnEnter, nil, 'Смена языка', nil, ApplySettings)
+DT:RegisterDatatext('LanguageSwitcher', nil, { 'PLAYER_ENTERING_WORLD' }, OnEvent, nil, OnClick, OnEnter, nil, L["Language Switcher"], nil, ApplySettings)
