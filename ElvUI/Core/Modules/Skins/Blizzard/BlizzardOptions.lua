@@ -193,9 +193,7 @@ S:AddCallback("Skin_BlizzardOptions", function()
 	end
 
 	local function IsSliderSkinned(slider)
-		local thumb = slider.GetThumbTexture and slider:GetThumbTexture()
-
-		return thumb and thumb:GetTexture() == E.Media.Textures.Melli
+		return slider.template or slider.backdrop
 	end
 
 	local function SkinOptionChildren(frame, depth)
