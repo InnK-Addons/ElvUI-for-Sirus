@@ -540,6 +540,7 @@ L["Display guild ranks if a unit is guilded."] = true
 L["Display how many of a certain item you have in your possession."] = true
 L["Display icon on arena frame indicating the units talent specialization or the units faction if inside a battleground."] = true
 L["Display In Main Tooltip"] = true
+L["Disable Tooltip"] = true
 L["Display Interrupt Source"] = true
 L["Display Item Info"] = true
 L["Display Item Level"] = true
