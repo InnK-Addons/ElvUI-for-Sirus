@@ -286,7 +286,7 @@ function S:Ace3_RegisterAsWidget(widget)
 			text:Point('LEFT', frame.backdrop, 'LEFT', 2, 0)
 			text:SetParent(frame.backdrop)
 		end
-	elseif TYPE == 'LSM30_Font' or TYPE == 'LSM30_Sound' or TYPE == 'LSM30_Border' or TYPE == 'LSM30_Background' or TYPE == 'LSM30_Statusbar' then
+	elseif TYPE == 'LSM30_Font' or TYPE == 'LSM30_Sound' or TYPE == 'LSM30_Border' or TYPE == 'LSM30_Background' or TYPE == 'LSM30_Statusbar' or TYPE == 'WA_LSM30_StatusbarAtlas' or TYPE == 'AdiBags_LSM30_Background' or TYPE == 'AdiBags_LSM30_Border' then
 		local frame = widget.frame
 
 		frame:StripTextures()
@@ -310,7 +310,7 @@ function S:Ace3_RegisterAsWidget(widget)
 				text:SetParent(frame.backdrop)
 			end
 
-			if TYPE == 'LSM30_Statusbar' then
+			if TYPE == 'LSM30_Statusbar' or TYPE == 'WA_LSM30_StatusbarAtlas' then
 				S:HandleNextPrevButton(button, nil, nextPrevColor, true)
 
 				local bar = widget.bar

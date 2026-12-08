@@ -4,6 +4,7 @@
 ## Version: 9.09.30
 ## Interface: 30300
 ## RequiredDeps: ElvUI
+## OptionalDeps: !InnK-Libs
 ## LoadOnDemand: 1
 
 Libraries\Load_Libraries.xml
