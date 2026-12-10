@@ -8,10 +8,8 @@ local tinsert = tinsert
 local GetNumLanguages = _G.GetNumLanguages
 local GetLanguageByIndex = _G.GetLanguageByIndex
 
--- Оригинальная функция отправки чата (сохраняем до переопределения)
 local originalSendChatMessage = _G.SendChatMessage
 
--- Типы чата, для которых имеет смысл подменять язык
 local LANGUAGE_CHAT_TYPES = {
 	SAY = true,
 	YELL = true,
@@ -29,12 +27,11 @@ local LANGUAGE_CHAT_TYPES = {
 	TEXT_EMOTE = true,
 }
 
-local selectedLanguage -- nil = язык клиента по умолчанию
+local selectedLanguage
 local db
 local frame
 local hex = '|cff00b3ff'
 
--- Обёртка отправки: подставляем выбранный язык в исходящие сообщения
 _G.SendChatMessage = function(msg, chatType, language, target)
 	if selectedLanguage and LANGUAGE_CHAT_TYPES[chatType] then
 		language = selectedLanguage
