@@ -106,7 +106,8 @@ local function UpdateSelectionColor(selection)
 	end
 
 	backdrop:SetBackdropBorderColor(r, g, b)
-	backdrop:SetBackdropColor(r, g, b, selection:IsMouseOver() and 0.35 or 0.2)
+	-- IsMouseOver forces layout of the owner: ObjectiveTrackerFrame then runs OnSizeChanged tainted
+	backdrop:SetBackdropColor(r, g, b, GetMouseFocus() == selection and 0.35 or 0.2)
 end
 
 local function SkinSelection(selection)
