@@ -368,3 +368,5 @@ end
 for i = 1, 10 do
 	CreateBarOptions(i)
 end
+
+ActionBar.args.playerBars.args.bar1.args.pagingGroup.args.pageEnabledBars = ACH:Toggle(L["Page Enabled Bars"], L["The Previous/Next Action Bar keybinds also page bar 1 to pages of enabled bars 2-6. When disabled, only pages of disabled bars are used."], 3, nil, nil, 'full', function() return E.db.actionbar.bar1.pageEnabledBars end, function(_, value) E.db.actionbar.bar1.pageEnabledBars = value if AB:UpdateBar1Paging() then AB:PositionAndSizeBar('bar1') end end)

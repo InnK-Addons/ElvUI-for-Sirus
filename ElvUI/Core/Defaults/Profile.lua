@@ -4711,6 +4711,7 @@ end
 
 P.actionbar.bar1.enabled = true
 P.actionbar.bar1.visibility = ''
+P.actionbar.bar1.pageEnabledBars = true
 
 P.actionbar.bar1.paging.ROGUE = '[bonusbar:1] 7; [bonusbar:2] 8;'
 P.actionbar.bar1.paging.WARLOCK = '[form:1] 7;'

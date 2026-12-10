@@ -64,8 +64,9 @@ AB.barDefaults = {
 
 function AB:UpdateBar1Paging()
 	local conditions = '[bonusbar:5] 11;'
+	local pageEnabledBars = AB.db.bar1.pageEnabledBars
 	for page = 2, 6 do
-		if not AB.db['bar'..page].enabled then
+		if pageEnabledBars or not AB.db['bar'..page].enabled then
 			conditions = format('%s [bar:%d] %d;', conditions, page, page)
 		end
 	end
