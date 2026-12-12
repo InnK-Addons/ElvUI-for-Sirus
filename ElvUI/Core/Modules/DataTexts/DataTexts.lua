@@ -801,12 +801,9 @@ function DT:PopulateData()
 	wipe(Collapsed)
 end
 
-function DT:CURRENCY_DISPLAY_UPDATE(_, currencyID)
-	if currencyID and not DT.CurrencyList[tostring(currencyID)] then
-		local _, name = DT:CurrencyInfo(currencyID)
-		if name then
-			DT:PopulateData()
-		end
+function DT:CURRENCY_DISPLAY_UPDATE()
+	if not next(G.datatexts.settings.Currencies.tooltipData) and GetCurrencyListSize() > 0 then
+		DT:PopulateData()
 	end
 end
 
