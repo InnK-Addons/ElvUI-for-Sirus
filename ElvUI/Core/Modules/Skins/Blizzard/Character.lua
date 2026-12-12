@@ -2391,7 +2391,7 @@ function S:ColorItemInspectBorder()
 	end
 end
 
-local function ColorizeStatPane(frame)
+function S:ColorizeStatPane(frame)
 	if frame.leftGrad then return end
 
 	local r, g, b = 0.8, 0.8, 0.8
@@ -2492,7 +2492,7 @@ local function LoadSkin()
 	PaperDollFrame:StripTextures(true)
 
 	PaperDollFrame.NewPanel:StripTextures()
-	ColorizeStatPane(PaperDollFrameStrengthenFrame.Title)
+	S:ColorizeStatPane(PaperDollFrameStrengthenFrame.Title)
 	PaperDollFrameStrengthenFrame.Title.Background:SetAlpha(0)
 
 	S:HandleButton(PaperDollFrameStrengthenFrame.ResetButton)
@@ -2539,7 +2539,7 @@ local function LoadSkin()
 		CharacterModelFrame.backdrop:Hide()
 	else
 		for _, category in ipairs({ PaperDollFrameStatsFrameItemLevelCategory, PaperDollFrameStatsFrameLeftCategory, PaperDollFrameStatsFrameRightCategory }) do
-			ColorizeStatPane(category)
+			S:ColorizeStatPane(category)
 			category.Background:SetAlpha(0)
 			if category.Highlight then
 				category.Highlight:SetTexture(1, 1, 1, 0.3)
@@ -2558,7 +2558,7 @@ local function LoadSkin()
 
 	S:HandleControlFrame(CharacterModelFrame.controlFrame)
 
-	ColorizeStatPane(CharacterItemLevelFrame)
+	S:ColorizeStatPane(CharacterItemLevelFrame)
 	CharacterItemLevelFrame.ilvlbackground:SetAlpha(0)
 
 	PlayerTitleFrame:StripTextures()

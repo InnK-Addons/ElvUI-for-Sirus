@@ -57,7 +57,9 @@ local function LoadSkin()
 	InspectModelFrame.backdrop:SetOutside(InspectModelFrameBackgroundOverlay)
 	InspectModelFrame:DisableDrawLayer("OVERLAY")
 	InspectItemLevelFrame.ilvlbackground:SetAlpha(0)
-	InspectItemLevelFrame:Point("BOTTOM", InspectModelFrame, "BOTTOM", 0, 40)
+	InspectItemLevelFrame:ClearAllPoints()
+	InspectItemLevelFrame:SetPoint("BOTTOM", InspectSecondaryHandSlot, "TOP", 0, 6)
+	S:ColorizeStatPane(InspectItemLevelFrame)
 
 	if InspectPaperDollFrame.ViewButton then
 		S:HandleButton(InspectPaperDollFrame.ViewButton)
