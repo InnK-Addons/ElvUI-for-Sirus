@@ -14,7 +14,7 @@ local CR_EXPERTISE_TOOLTIP = CR_EXPERTISE_TOOLTIP
 local STAT_EXPERTISE = STAT_EXPERTISE
 local CR_EXPERTISE = CR_EXPERTISE
 
-local displayString, expertisePercentDisplay, ttStr = '', '', ''
+local displayString, expertisePercentDisplay, expertiseValueDisplay, ttStr, db = '', '', '', '', nil
 local expertisePercent, offhandExpertisePercent = 0, 0
 local expertiseRating, expertiseBonusRating = 0, 0
 local expertise, offhandExpertise = 0, 0
@@ -28,16 +28,24 @@ local function OnEvent(self)
 
 	if IsDualWielding() then
 		expertisePercentDisplay = format('%.2f%% / %.2f%%', expertisePercent, offhandExpertisePercent)
+		expertiseValueDisplay = format('%d / %d', expertise, offhandExpertise)
 		ttStr = '%s / %s'
 	else
 		expertisePercentDisplay = format('%.2f%%', expertisePercent)
+		expertiseValueDisplay = format('%d', expertise)
 		ttStr = '%s'
 	end
 
-	self.text:SetFormattedText(displayString, STAT_EXPERTISE..': ', expertisePercentDisplay)
+	if db and db.textFormat == 'CUR' then
+		self.text:SetFormattedText(displayString, STAT_EXPERTISE..': ', expertiseValueDisplay)
+	else
+		self.text:SetFormattedText(displayString, STAT_EXPERTISE..': ', expertisePercentDisplay)
+	end
 end
 
 local function OnEnter()
+	if db and db.disableTooltip then return end
+
 	DT.tooltip:ClearLines()
 
 	DT.tooltip:AddDoubleLine(STAT_EXPERTISE, format(ttStr, expertise, offhandExpertise), 1, 1, 1)
@@ -46,7 +54,11 @@ local function OnEnter()
 	DT.tooltip:Show()
 end
 
-local function ApplySettings(_, hex)
+local function ApplySettings(self, hex)
+	if not db then
+		db = E.global.datatexts.settings[self.name]
+	end
+
 	displayString = strjoin('', '%s', hex, '%s|r')
 end
 

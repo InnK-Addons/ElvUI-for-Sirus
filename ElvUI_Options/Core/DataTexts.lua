@@ -197,6 +197,12 @@ local function CreateDTOptions(name, data)
 
 		if name == 'ArenaRating' then
 			optionTable.args.brackets = ACH:MultiSelect(_G.PVP_YOUR_RATING, nil, 1, { showSolo = L["Solo"], show2v2 = '2x2', show3v3 = '3x3', showRBG = 'RBG' }, nil, nil, function(_, key) return settings[key] end, function(_, key, value) settings[key] = value DT:ForceUpdate_DataText(name) end)
+		elseif name == 'Armor Penetration' then
+			optionTable.args.textFormat.values = { CUR = L["Number"], PERCENT = L["Percent"] }
+			optionTable.args.disableTooltip = ACH:Toggle(L["Disable Tooltip"], nil, 1)
+		elseif name == 'Expertise' then
+			optionTable.args.textFormat.values = { CUR = L["Number"], PERCENT = L["Percent"] }
+			optionTable.args.disableTooltip = ACH:Toggle(L["Disable Tooltip"], nil, 1)
 		elseif name == 'Bags' then
 			optionTable.args.textFormat.values = { FREE = L["Only Free Slots"], USED = L["Only Used Slots"], FREE_TOTAL = L["Free/Total"], USED_TOTAL = L["Used/Total"] }
 		elseif name == 'Combat' then
