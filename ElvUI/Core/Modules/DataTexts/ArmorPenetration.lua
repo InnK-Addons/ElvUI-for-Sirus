@@ -9,22 +9,18 @@ local CR_ARMOR_PENETRATION = CR_ARMOR_PENETRATION
 local GetCombatRating = GetCombatRating
 local GetArmorPenetration = GetArmorPenetration
 
-local displayString, db = '', nil
+local displayString, db = ''
 local APRating, APPercent = 0, 0
 
 local function OnEvent(self)
 	APRating = GetCombatRating(CR_ARMOR_PENETRATION)
 	APPercent = GetArmorPenetration()
 
-	if db and db.textFormat == 'PERCENT' then
-		self.text:SetFormattedText(displayString, L["Armor Penetration"], APPercent)
-	else
-		self.text:SetFormattedText(displayString, L["Armor Penetration"], APRating)
-	end
+	self.text:SetFormattedText(displayString, L["Armor Penetration"], db.textFormat == 'PERCENT' and APPercent or APRating)
 end
 
 local function OnEnter()
-	if db and db.disableTooltip then return end
+	if db.disableTooltip then return end
 
 	DT.tooltip:ClearLines()
 
@@ -34,9 +30,7 @@ local function OnEnter()
 end
 
 local function ApplySettings(self, hex)
-	if not db then
-		db = E.global.datatexts.settings[self.name]
-	end
+	db = E.global.datatexts.settings[self.name]
 
 	if db.textFormat == 'PERCENT' then
 		displayString = strjoin('', '%s: ', hex, '%.2f%%|r')

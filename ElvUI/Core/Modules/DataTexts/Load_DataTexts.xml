@@ -1,5 +1,6 @@
 <Ui xmlns='http://www.blizzard.com/wow/ui/'>
 	<Script file='DataTexts.lua'/>
+
 	<Script file='Achievements.lua'/>
 	<Script file='Agility.lua'/>
 	<Script file='Ammo.lua'/>

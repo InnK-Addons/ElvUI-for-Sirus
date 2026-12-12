@@ -14,7 +14,7 @@ local CR_EXPERTISE_TOOLTIP = CR_EXPERTISE_TOOLTIP
 local STAT_EXPERTISE = STAT_EXPERTISE
 local CR_EXPERTISE = CR_EXPERTISE
 
-local displayString, expertisePercentDisplay, expertiseValueDisplay, ttStr, db = '', '', '', '', nil
+local displayString, expertisePercentDisplay, expertiseValueDisplay, ttStr, db = '', '', '', ''
 local expertisePercent, offhandExpertisePercent = 0, 0
 local expertiseRating, expertiseBonusRating = 0, 0
 local expertise, offhandExpertise = 0, 0
@@ -36,15 +36,11 @@ local function OnEvent(self)
 		ttStr = '%s'
 	end
 
-	if db and db.textFormat == 'CUR' then
-		self.text:SetFormattedText(displayString, STAT_EXPERTISE..': ', expertiseValueDisplay)
-	else
-		self.text:SetFormattedText(displayString, STAT_EXPERTISE..': ', expertisePercentDisplay)
-	end
+	self.text:SetFormattedText(displayString, STAT_EXPERTISE..': ', db.textFormat == 'CUR' and expertiseValueDisplay or expertisePercentDisplay)
 end
 
 local function OnEnter()
-	if db and db.disableTooltip then return end
+	if db.disableTooltip then return end
 
 	DT.tooltip:ClearLines()
 
@@ -55,9 +51,7 @@ local function OnEnter()
 end
 
 local function ApplySettings(self, hex)
-	if not db then
-		db = E.global.datatexts.settings[self.name]
-	end
+	db = E.global.datatexts.settings[self.name]
 
 	displayString = strjoin('', '%s', hex, '%s|r')
 end
