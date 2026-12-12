@@ -1605,7 +1605,7 @@ function S:HandleSirusScrollBar(scrollBar)
 
 		local thumb = track.Thumb
 		thumb:StripTextures()
-		thumb:CreateBackdrop(nil, true, true, nil, nil, nil, nil, nil, (scrollBar:GetFrameLevel() or 0) + 1)
+		thumb:CreateBackdrop(nil, true, true, nil, nil, nil, nil, nil, thumb:GetFrameLevel())
 		if thumb.backdrop then
 			thumb.backdrop:ClearAllPoints()
 			thumb.backdrop:SetPoint("TOPLEFT", thumb, "TOPLEFT", 0, 0)

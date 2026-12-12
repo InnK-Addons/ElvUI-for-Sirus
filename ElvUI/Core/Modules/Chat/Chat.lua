@@ -704,7 +704,8 @@ function CH:GetTab(chat)
 end
 
 local function TabHover(tab, shown, copyAlpha)
-	tab.Text:SetShown(shown)
+	local text = tab.Text or tab:GetFontString()
+	if text then text:SetShown(shown) end
 
 	if tab.conversationIcon then
 		tab.conversationIcon:SetShown(shown)

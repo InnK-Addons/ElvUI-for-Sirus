@@ -1311,6 +1311,11 @@ function B:Container_OnEvent(event, ...)
 		local id = ...
 		if not self.Bags[id] then return end
 
+		if not self.isBank and not self:IsShown() then
+			self.staleBags[id] = self.Bags[id]
+			return
+		end
+
 		B:UpdateContainerIcons()
 		B:SetBagAssignments(self.ContainerHolderByBagID[id])
 		B:UpdateBagSlots(self, id)
@@ -2039,7 +2044,7 @@ function B:ConstructContainerFrame(name, isBank)
 	f.topOffset = TOP_OFFSET
 	f.bottomOffset = BOTTOM_OFFSET
 	f.BagIDs = (isBank and bankIDs) or bagIDs
-	f.staleBags = {} -- used to keep track of bank items that need update on next open
+	f.staleBags = {} -- bags to refresh on next open
 	f.Bags = {}
 
 	local mover = (isBank and _G.ElvUIBankMover) or _G.ElvUIBagMover
@@ -2593,12 +2598,22 @@ end
 function B:OpenBags()
 	if B.BagFrame:IsShown() then return end
 
-	if B.BagFrame.firstOpen then
-		B:UpdateAllSlots(B.BagFrame, true)
-		B.BagFrame.firstOpen = nil
+	local frame = B.BagFrame
+	if frame.firstOpen or next(frame.staleBags) then
+		B:UpdateContainerIcons()
+		if frame.firstOpen then
+			B:UpdateAllSlots(frame, true)
+			frame.firstOpen = nil
+		else
+			for id in next, frame.staleBags do
+				B:SetBagAssignments(frame.ContainerHolderByBagID[id])
+				B:UpdateBagSlots(frame, id)
+			end
+		end
+		wipe(frame.staleBags)
 	end
 
-	B.BagFrame:Show()
+	frame:Show()
 
 	if B.BagBar then
 		B:BagBar_UpdateDesaturated()
