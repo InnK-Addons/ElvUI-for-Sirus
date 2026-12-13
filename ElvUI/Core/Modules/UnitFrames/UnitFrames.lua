@@ -1226,7 +1226,12 @@ local HandleFrame = function(baseName)
 	end
 
 	if frame then
-		frame:UnregisterAllEvents()
+		if frame == _G.CompactRaidFrameContainer and frame.ReleaseAllReservedFrames then
+			frame:UnregisterEvent("UNIT_PET")
+			frame:UnregisterEvent("PLAYER_ENTERING_WORLD")
+		else
+			frame:UnregisterAllEvents()
+		end
 		frame:Hide()
 
 		-- Keep frame hidden without causing taint

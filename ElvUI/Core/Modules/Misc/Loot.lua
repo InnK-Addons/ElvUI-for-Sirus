@@ -26,38 +26,40 @@ local _G = _G
 local max = math.max
 local frame = _G.LootFrame
 local buttons = {}
-local holder, empty, titleText
-local rowHeight = 30
+local holder, empty
+local inset, iconSize, gap = 5, 28, 2
+local rowHeight = iconSize + gap
+local textSpace = 2 * inset + iconSize + 6
 
-local function LayoutLoot()
-	if not frame:IsShown() then return end
+local nativeCount = _G.LOOTFRAME_NUMBUTTONS
+local expanded
+local ceil, floor, min = math.ceil, math.floor, math.min
 
-	local width, rows, quality = 180, 0, 0
-	for i = 1, #buttons do
-		local button = buttons[i]
-		if button:IsShown() then
-			button:ClearAllPoints()
-			button:Point('TOPRIGHT', frame, 'TOPRIGHT', -8, -26 - rows * rowHeight)
-			rows = rows + 1
-			width = max(width, button.lootText:GetStringWidth() + 56)
-			quality = max(quality, button.quality or 0)
-		end
-	end
+local function SkinButton(button)
+	local name = button:GetName()
+	buttons[#buttons + 1] = button
+	_G[name..'NameFrame']:Hide()
+	S:HandleItemButton(button, true)
+	button:Size(iconSize)
 
-	local paged = frame.numLootItems > _G.LOOTFRAME_NUMBUTTONS
-	empty:SetShown(rows == 0 and not paged)
-	frame:Size(width, 32 + max(1, rows) * rowHeight + (paged and 32 or 0))
-	frame.backdrop:SetBackdropBorderColor(E:GetItemQualityColor(quality))
-	for i = 1, #buttons do
-		buttons[i]:SetHitRectInsets(16 + buttons[i]:GetWidth() - frame:GetWidth(), 0, 0, 0)
-	end
+	local text = _G[name..'Text']
+	text:ClearAllPoints()
+	text:Point('RIGHT', button, 'LEFT', -6, 0)
+	text:SetSize(0, 0)
+	text:SetJustifyH('RIGHT')
+	text:SetWordWrap(false)
+	text:FontTemplate(nil, nil, 'OUTLINE')
+	button.lootText = text
+
+	local quest = button:CreateTexture(nil, 'OVERLAY')
+	quest:SetInside()
+	quest:SetTexture(_G.TEXTURE_ITEM_QUEST_BANG)
+	quest:SetTexCoords()
+	quest:Hide()
+	button.questTexture = quest
 end
 
-local function UpdateLootButton(index)
-	local button = buttons[index]
-	if not button or not button:IsShown() or not button.slot then return end
-
-	local _, _, _, _, _, isQuestItem, questID, isActive = E.GetLootSlotInfo(button.slot)
+local function SetQuest(button, isQuestItem, questID, isActive)
 	button.questTexture:SetShown(questID and not isActive)
 	if questID or isQuestItem then
 		LCG.ShowOverlayGlow(button)
@@ -66,26 +68,123 @@ local function UpdateLootButton(index)
 	end
 end
 
+local function UpdateLootButton(index)
+	local button = buttons[index]
+	if not button or not button:IsShown() or not button.slot then return end
+
+	local _, _, _, _, _, isQuestItem, questID, isActive = E.GetLootSlotInfo(button.slot)
+	SetQuest(button, isQuestItem, questID, isActive)
+end
+
+local function UpdateExtra(slot)
+	local button = buttons[slot + 1]
+	if not button then
+		local name = 'ElvLootButton'..slot
+		button = _G.CreateFrame('Button', name, frame, 'LootButtonTemplate')
+		button:SetID(slot)
+		SkinButton(button)
+		button.lootIcon = _G[name..'IconTexture']
+		button.lootCount = _G[name..'Count']
+	end
+
+	if not (_G.LootSlotIsItem(slot) or _G.LootSlotIsCoin(slot)) then
+		button:Hide()
+		return
+	end
+
+	local texture, item, count, quality, locked, isQuestItem, questID, isActive = E.GetLootSlotInfo(slot)
+	button.slot = slot
+	button.quality = quality or 0
+	local icon = button.lootIcon
+	icon:SetTexture(texture)
+	if locked then
+		icon:SetVertexColor(0.9, 0, 0)
+	else
+		icon:SetVertexColor(1, 1, 1)
+	end
+	button.lootText:SetText(item or '')
+	button.lootText:SetVertexColor(E:GetItemQualityColor(button.quality))
+	local quantity = button.lootCount
+	quantity:SetText(count or '')
+	quantity:SetShown(count and count > 1)
+	SetQuest(button, isQuestItem, questID, isActive)
+	button:Show()
+end
+
+local function LayoutLoot()
+	if not frame:IsShown() then return end
+
+	local paged = not expanded and frame.numLootItems > nativeCount
+	local width, rows, quality = paged and 180 or 150, 0, 0
+	for i = 1, #buttons do
+		local button = buttons[i]
+		if button:IsShown() then
+			rows = rows + 1
+			width = max(width, ceil(button.lootText:GetStringWidth()) + textSpace + 2)
+			quality = max(quality, button.quality or 0)
+		end
+	end
+
+	local padding = 2 * inset - gap + (paged and 32 or 0)
+	local scale = _G.UIParent:GetEffectiveScale() / frame:GetEffectiveScale()
+	local limit = max(1, floor((_G.UIParent:GetHeight() * scale - padding - 16) / rowHeight))
+	local columns = max(1, ceil(rows / limit))
+	local perColumn = max(1, ceil(rows / columns))
+	width = min(width, floor((_G.UIParent:GetWidth() * scale - 16) / columns))
+	empty:SetShown(rows == 0 and not paged)
+	frame:Size(width * columns, padding + perColumn * rowHeight)
+	frame.backdrop:SetBackdropBorderColor(E:GetItemQualityColor(quality))
+
+	local index = 0
+	for i = 1, #buttons do
+		local button = buttons[i]
+		if button:IsShown() then
+			local column = floor(index / perColumn)
+			button:ClearAllPoints()
+			button:Point('TOPRIGHT', frame, 'TOPLEFT', (column + 1) * width - inset, -inset - (index % perColumn) * rowHeight)
+			button.lootText:SetWidth(width - textSpace)
+			button:SetHitRectInsets(2 * inset + button:GetWidth() - width, 0, 0, 0)
+			index = index + 1
+		end
+	end
+end
+
+local function RefreshLoot(_, event)
+	if not frame:IsShown() then return end
+	if event and (frame.numLootItems <= nativeCount or frame.page ~= 1) then return end
+
+	local canExpand = frame.numLootItems > nativeCount and frame.page == 1 and event ~= 'PLAYER_REGEN_DISABLED' and not _G.InCombatLockdown()
+	if canExpand then
+		_G.LootFrameDownButton:Hide()
+		_G.LootFrameNext:Hide()
+	elseif expanded and frame.page == 1 and frame.numLootItems > nativeCount then
+		_G.LootFrameDownButton:Show()
+		_G.LootFrameNext:Show()
+	end
+	expanded = canExpand
+
+	local last = expanded and frame.numLootItems + 1 or nativeCount
+	for i = nativeCount + 1, last do
+		UpdateExtra(i - 1)
+	end
+	for i = last + 1, #buttons do
+		buttons[i]:Hide()
+	end
+	LayoutLoot()
+end
+
 local function PositionLoot()
 	if _G.GetCVar('lootUnderMouse') == '1' then
 		E:DisableMover('LootFrameMover')
 		local x, y = _G.GetCursorPosition()
 		local scale = frame:GetEffectiveScale()
 		frame:ClearAllPoints()
-		frame:SetPoint('TOPLEFT', _G.UIParent, 'BOTTOMLEFT', x / scale - 40, y / scale + 40)
+		frame:SetPoint('TOPLEFT', _G.UIParent, 'BOTTOMLEFT', x / scale - 40, y / scale + inset + iconSize / 2)
 	else
 		E:EnableMover('LootFrameMover')
 		frame:ClearAllPoints()
 		frame:SetPoint('TOPLEFT', holder)
 	end
-
-	local title = _G.LOOT
-	if _G.IsFishingLoot() then
-		title = L["Fishy Loot"]
-	elseif not _G.UnitIsFriend('player', 'target') and _G.UnitIsDead('target') then
-		title = _G.UnitName('target')
-	end
-	titleText:SetText(title)
 end
 
 function M:LoadLoot()
@@ -98,64 +197,50 @@ function M:LoadLoot()
 
 	S:HandleFrame(frame, true)
 	frame:SetHitRectInsets(0, 0, 0, 0)
-	titleText = frame.TitleText
-	if not titleText then
+	local close = frame.CloseButton or _G.LootFrameCloseButton or _G.LootCloseButton
+	if close then close:Hide() end
+	if frame.NineSlice then frame.NineSlice:Hide() end
+	if frame.Inset then frame.Inset:Hide() end
+	if frame.TitleText then
+		frame.TitleText:Hide()
+	else
 		for _, region in ipairs({ frame:GetRegions() }) do
 			if region:IsObjectType('FontString') and not region:GetName() then
-				titleText = region
+				region:Hide()
 				break
 			end
 		end
-		titleText = titleText or frame:CreateFontString(nil, 'OVERLAY')
-		if _G.LootCloseButton then
-			_G.LootCloseButton:ClearAllPoints()
-			S:HandleCloseButton(_G.LootCloseButton, frame)
-		end
 	end
-	titleText:ClearAllPoints()
-	titleText:Point('TOPLEFT', frame, 'TOPLEFT', 8, -6)
-	titleText:Point('RIGHT', frame, 'RIGHT', -26, 0)
-	titleText:SetJustifyH('LEFT')
-	titleText:FontTemplate(nil, nil, 'OUTLINE')
 
 	empty = frame:CreateFontString(nil, 'OVERLAY')
 	empty:FontTemplate()
-	empty:Point('TOPLEFT', frame, 'TOPLEFT', 8, -30)
+	empty:Point('CENTER', frame, 'CENTER')
 	empty:SetText(L["No Loot"])
 	empty:Hide()
 
-	-- Keep the native slot, click handler and master-loot events together.
-	for i = 1, _G.LOOTFRAME_NUMBUTTONS do
-		local name = 'LootButton'..i
-		local button = _G[name]
-		buttons[i] = button
-		_G[name..'NameFrame']:Hide()
-		S:HandleItemButton(button, true)
-		button:Size(rowHeight - 2)
-
-		local text = _G[name..'Text']
-		text:ClearAllPoints()
-		text:Point('RIGHT', button, 'LEFT', -6, 0)
-		text:SetSize(0, 0)
-		text:FontTemplate(nil, nil, 'OUTLINE')
-		button.lootText = text
-
-		local quest = button:CreateTexture(nil, 'OVERLAY')
-		quest:SetInside()
-		quest:SetTexture(_G.TEXTURE_ITEM_QUEST_BANG)
-		quest:SetTexCoords()
-		quest:Hide()
-		button.questTexture = quest
+	for i = 1, nativeCount do
+		SkinButton(_G['LootButton'..i])
 	end
 
 	S:HandleNextPrevButton(_G.LootFrameUpButton, 'up')
 	S:HandleNextPrevButton(_G.LootFrameDownButton, 'down')
-	frame:HookScript('OnEvent', function(_, event)
+	holder:RegisterEvent('PLAYER_REGEN_DISABLED')
+	holder:RegisterEvent('PLAYER_REGEN_ENABLED')
+	holder:SetScript('OnEvent', RefreshLoot)
+	frame:HookScript('OnEvent', function(_, event, slot)
+		if not frame:IsShown() then return end
 		if event == 'LOOT_SLOT_CLEARED' or event == 'LOOT_SLOT_CHANGED' then
+			if expanded and slot and slot >= nativeCount and slot <= frame.numLootItems and buttons[slot + 1] then
+				if event == 'LOOT_SLOT_CLEARED' then
+					buttons[slot + 1]:Hide()
+				else
+					UpdateExtra(slot)
+				end
+			end
 			LayoutLoot()
 		end
 	end)
 	_G.hooksecurefunc('LootFrame_UpdateButton', UpdateLootButton)
-	_G.hooksecurefunc('LootFrame_Update', LayoutLoot)
+	_G.hooksecurefunc('LootFrame_Update', RefreshLoot)
 	_G.hooksecurefunc('LootFrame_Show', PositionLoot)
 end
