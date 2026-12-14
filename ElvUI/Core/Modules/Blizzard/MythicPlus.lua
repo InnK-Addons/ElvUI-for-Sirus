@@ -9,7 +9,7 @@ local floor, max, min, abs = math.floor, math.max, math.min, math.abs
 local format = string.format
 local WIDTH, PAD, ROW = 280, 10, 19
 local INNER = WIDTH - 2 * PAD
-local panel, hidden, timerID, preview, questsOpen
+local panel, hidden, timerID, preview, questsOpen, collapsed
 
 local function Clock(seconds)
 	seconds = floor(abs(seconds))
@@ -296,10 +296,9 @@ local function SetForces(percent)
 	panel.remaining:SetShown(percent < 100)
 end
 
-local function Button(side, width, text, callback)
-	local button = CreateFrame('Button', nil, panel)
+local function Button(parent, width, text, callback)
+	local button = CreateFrame('Button', nil, parent)
 	button:SetSize(width, 20)
-	button:SetPoint(side, panel, side, side == 'BOTTOMLEFT' and PAD or -PAD, -13)
 	button.text = Label(button, 'CENTER', 0, 0, 12)
 	button.text:SetText(text)
 	button.text:SetTextColor(.8, .87, .96)
@@ -354,9 +353,18 @@ local function CreatePanel()
 	overlay:SetAllPoints()
 	overlay:SetFrameLevel(panel.forces:GetFrameLevel() + 2)
 	panel.percent = Label(overlay, 'CENTER', 0, 0, 14)
-	panel.quests = Button('BOTTOMLEFT', 120, L['Show Quests'], BL.ToggleMythicPlusQuests)
-	panel.close = Button('BOTTOMRIGHT', 62, _G.CLOSE, BL.ToggleMythicPlusPreview)
+	panel.quests = Button(panel, 120, L['Show Quests'], BL.ToggleMythicPlusQuests)
+	panel.quests:SetPoint('BOTTOMLEFT', PAD, -13)
+	panel.close = Button(panel, 62, _G.CLOSE, BL.ToggleMythicPlusPreview)
+	panel.close:SetPoint('BOTTOMRIGHT', -PAD, -13)
+	panel.collapse = Button(panel, 74, L['Collapse Keystone'], BL.ToggleMythicPlusCollapsed)
+
 	E:CreateMover(panel, 'MythicPlusMover', L['Mythic+ Tracker'], nil, nil, nil, nil, nil, 'general,blizzardImprovements')
+	panel.expand = Button(E.UIParent, 120, L['Expand Keystone'], BL.ToggleMythicPlusCollapsed)
+	panel.expand:Hide()
+	panel.expand:SetFrameStrata('MEDIUM')
+	panel.expand:SetClampedToScreen(true)
+	panel.expand:SetPoint('TOPRIGHT', panel.mover, 'TOPRIGHT', -PAD, -6)
 end
 
 local previewNames = { 'Кровотролль', 'Новос Призыватель', 'Король Дред', "Пророк Тарон'джа" }
@@ -375,25 +383,18 @@ local function ShowPreview()
 	panel.title:SetText('|cff75c5ff' .. L['Demo'] .. '|r  ' .. panel.title:GetText())
 end
 
-local parents = {}
-local restoreCollapsed
-local function SetSuppressed(frame, suppress)
-	if not frame then return end
-	if InCombatLockdown() and frame:IsProtected() then
-		panel:RegisterEvent('PLAYER_REGEN_ENABLED')
-		return
-	end
-
-	if suppress then
-		if frame:GetParent() ~= hidden then
-			parents[frame] = frame:GetParent()
-			frame:SetParent(hidden)
+local trackerParent, restoreCollapsed
+local function SetTrackerHidden(tracker, hide)
+	if hide then
+		if tracker:GetParent() ~= hidden then
+			trackerParent = tracker:GetParent()
+			tracker:SetParent(hidden)
 		end
-	elseif parents[frame] then
-		if frame:GetParent() == hidden then
-			frame:SetParent(parents[frame])
+	elseif trackerParent then
+		if tracker:GetParent() == hidden then
+			tracker:SetParent(trackerParent)
 		end
-		parents[frame] = nil
+		trackerParent = nil
 	end
 end
 
@@ -418,7 +419,7 @@ end
 local detached
 local function UpdateVisibility()
 	local tracker, scenario = _G.ObjectiveTrackerFrame, _G.ScenarioObjectiveTracker
-	local active = timerID or preview
+	local active = not not (timerID or preview)
 	if active and restoreCollapsed == nil then
 		restoreCollapsed = not not (tracker:IsCollapsed() or (timerID and tracker.collapseType and GetCVarBitfield('objectiveTrackerCollapsedState', tracker.collapseType)))
 	end
@@ -426,7 +427,7 @@ local function UpdateVisibility()
 	if InCombatLockdown() and tracker:IsProtected() then
 		panel:RegisterEvent('PLAYER_REGEN_ENABLED')
 	else
-		SetSuppressed(tracker, active and not questsOpen)
+		SetTrackerHidden(tracker, active and not questsOpen)
 		if timerID and scenario and tracker:HasModule(scenario) then
 			tracker:RemoveModule(scenario)
 			scenario:Hide()
@@ -443,11 +444,23 @@ local function UpdateVisibility()
 			tracker:SetCollapsed(false)
 		end
 	end
-	SetSuppressed(_G.SMPFrameRoot, timerID)
 	panel.quests.text:SetText(questsOpen and L['Hide Quests'] or L['Show Quests'])
 	panel.close:SetShown(not not preview)
+	panel.collapse:SetPoint('BOTTOMRIGHT', preview and -PAD - 64 or -PAD, -13)
 	PlacePanel(tracker)
-	panel:SetShown(not not active)
+	panel:SetShown(active and not collapsed)
+	panel.expand:SetShown(active and collapsed)
+end
+
+function BL:ToggleMythicPlusCollapsed()
+	if not (timerID or preview) then return end
+	collapsed = not collapsed
+	questsOpen = nil
+	if timerID and not collapsed then
+		BL:UpdateMythicPlus()
+	else
+		UpdateVisibility()
+	end
 end
 
 function BL:ToggleMythicPlusQuests()
@@ -497,7 +510,7 @@ local function Tick(self, delta)
 end
 
 local function Stop()
-	timerID, preview, questsOpen = nil, nil, nil
+	timerID, preview, questsOpen, collapsed = nil, nil, nil, nil
 	panel:SetScript('OnUpdate', nil)
 	panel:UnregisterEvent('SPELL_CHARGES')
 	panel:UnregisterEvent('COMBAT_LOG_EVENT_UNFILTERED')
@@ -535,6 +548,7 @@ function BL:UpdateMythicPlus()
 
 	if not timerID then
 		questsOpen = nil
+		collapsed = not not IsAddOnLoaded('SirusMythicPlus')
 		RestoreDeaths(mapID, level, elapsed)
 		if #deaths > 0 then resetDeaths = nil end
 	end
@@ -563,6 +577,7 @@ function BL:ToggleMythicPlusPreview()
 	elseif not InCombatLockdown() then
 		ShowPreview()
 		preview = true
+		collapsed = false
 		UpdateVisibility()
 	end
 end

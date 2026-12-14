@@ -232,7 +232,7 @@ blizz.quest.args.questXPPercent = ACH:Toggle(L["XP Quest Percent"], nil, 2)
 blizz.quest.args.questRewardSelect = ACH:Toggle(L["Select Quest Reward"], L["Automatically select the quest reward with the highest vendor sell value."], 3)
 blizz.quest.args.showQuestLevel = ACH:Toggle(L["Show Quest Level"], L["Display the quest level in front of each quest title in the Quest Log."], 4, nil, nil, nil, nil, function(info, value) E.db.general[info[#info]] = value BL:QuestLevelToggle() end)
 if BL.InitializeMythicPlus then
-	blizz.quest.args.mythicPlusTracker = ACH:Toggle(L["Mythic+ Tracker"], L["Replace the objective tracker and the SirusMythicPlus overlay during a keystone run."], 5, nil, nil, nil, nil, function(info, value)
+	blizz.quest.args.mythicPlusTracker = ACH:Toggle(L["Mythic+ Tracker"], L["Hide the quest list during keystone runs. The ElvUI tracker starts collapsed when SirusMythicPlus is loaded."], 5, nil, nil, nil, nil, function(info, value)
 		E.db.general[info[#info]] = value
 		BL:UpdateMythicPlus()
 	end)
