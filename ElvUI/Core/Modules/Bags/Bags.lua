@@ -2487,8 +2487,10 @@ end
 
 function B:SetBagsShown(show)
 	for bagID, holder in next, B.BagFrame.ContainerHolderByBagID do
-		B:SetBagShown(bagID, show)
-		B:SetBagShownTexture(holder.shownIcon, show)
+		if bagID ~= KEYRING_CONTAINER then
+			B:SetBagShown(bagID, show)
+			B:SetBagShownTexture(holder.shownIcon, show)
+		end
 	end
 end
 
