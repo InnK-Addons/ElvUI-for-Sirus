@@ -223,6 +223,8 @@ function M:Initialize()
 		M:PositionCoords()
 	end
 
+	if _G.IsAddOnLoaded('Mapster') then return end
+
 	if E.global.general.smallerWorldMap or (E.private.skins.blizzard.enable and E.private.skins.blizzard.worldmap) then
 		M:RegisterEvent('PLAYER_REGEN_ENABLED')
 		M:RegisterEvent('PLAYER_REGEN_DISABLED')

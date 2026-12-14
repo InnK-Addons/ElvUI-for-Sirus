@@ -70,6 +70,7 @@ end
 
 local function UpdateKnownRecipes()
 	local buyback = _G.MerchantFrame.selectedTab == 2
+	local numItems = not buyback and GetMerchantNumItems()
 
 	for i = 1, math.huge do
 		local button = _G["MerchantItem"..i.."ItemButton"]
@@ -77,10 +78,11 @@ local function UpdateKnownRecipes()
 
 		local known
 		if button:IsShown() then
+			local index = button:GetID()
 			if buyback then
-				known = B:IsKnownRecipeLink(GetBuybackItemLink(button:GetID()))
-			else
-				known = select(3, GetMerchantItemInfoEx(button:GetID()))
+				known = B:IsKnownRecipeLink(GetBuybackItemLink(index))
+			elseif button.hasItem and index > 0 and index <= numItems then
+				known = select(3, GetMerchantItemInfoEx(index))
 			end
 		end
 

@@ -12,13 +12,14 @@ function NP:Update_Name(frame, triggered)
 		if not self.db.units[frame.UnitType].name.enable then return end
 	end
 
+	local healthShown = self.db.units[frame.UnitType].health.enable or (self.db.alwaysShowTargetHealth and frame.isTarget)
 	local name = frame.Name
 	local nameText = frame.UnitName or UNKNOWN
 	name:SetText(self.db.units[frame.UnitType].name.abbrev and E.TagFunctions.Abbrev(nameText) or nameText)
 
 	if not triggered then
 		name:ClearAllPoints()
-		if self.db.units[frame.UnitType].health.enable or (self.db.alwaysShowTargetHealth and frame.isTarget) then
+		if healthShown then
 			name:SetJustifyH("LEFT")
 			name:SetPoint(E.InversePoints[self.db.units[frame.UnitType].name.position], self.db.units[frame.UnitType].name.parent == "Nameplate" and frame or frame[self.db.units[frame.UnitType].name.parent], self.db.units[frame.UnitType].name.position, self.db.units[frame.UnitType].name.xOffset, self.db.units[frame.UnitType].name.yOffset)
 			name:SetParent(frame.Health)
@@ -37,10 +38,11 @@ function NP:Update_Name(frame, triggered)
 	local classColor = E:ClassColor(class)
 	local isPlayerType = frame.UnitType == "FRIENDLY_PLAYER" or frame.UnitType == "ENEMY_PLAYER"
 	local fallbackToReaction = isPlayerType and useClassColor and not classColor
+	local colorNameOnly = not healthShown and (not isPlayerType or not frame.isTarget)
 
 	if useClassColor and classColor and isPlayerType then
 		r, g, b = classColor.r, classColor.g, classColor.b
-	elseif triggered or fallbackToReaction or (frame.unit and UnitIsDead(frame.unit)) or (not self.db.units[frame.UnitType].health.enable and not frame.isTarget) then
+	elseif triggered or fallbackToReaction or (frame.unit and UnitIsDead(frame.unit)) or colorNameOnly then
 		local reactionType = frame.UnitReaction
 		if reactionType then
 			local db = self.db.colors

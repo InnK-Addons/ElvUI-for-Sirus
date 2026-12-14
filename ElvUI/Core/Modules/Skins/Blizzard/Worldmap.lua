@@ -273,14 +273,15 @@ S:AddCallback("Skin_WorldMap", function()
 		end
 	end
 
-	if not E.private.worldmap.enable then
+	local mapster = IsAddOnLoaded("Mapster")
+	if not mapster and not E.private.worldmap.enable then
 		E:LockMethod(WorldMapFrame, "EnableMouse", false)
 	end
 
 	if WORLDMAP_SETTINGS.size ~= WORLDMAP_WINDOWED_SIZE then
 		WorldMapTitleButton:Hide()
 	end
-	WorldMapFrame.backdrop:EnableMouse(true)
+	WorldMapFrame.backdrop:EnableMouse(not mapster)
 
 	FixSkin()
 	S:SetUIPanelWindowInfo(WorldMapFrame, "width", 594)
