@@ -7,6 +7,7 @@
 	<Script file='Vehicle.lua'/>
 	<Script file='MiscFrames.lua'/>
 	<Script file='QuestLevel.lua'/>
+	<Script file='MythicPlus.lua'/>
 	<Script file='UndressButton.lua'/>
 	<Script file='ModelControls.lua'/>
 </Ui>

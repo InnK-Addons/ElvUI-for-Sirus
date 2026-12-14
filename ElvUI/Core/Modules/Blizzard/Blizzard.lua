@@ -78,6 +78,7 @@ function BL:Initialize()
 
 	BL:PositionVehicleFrame()
 	BL:QuestLevelToggle()
+	if BL.InitializeMythicPlus then BL:InitializeMythicPlus() end
 	BL:UndressButtonToggle()
 	BL:ModelControls()
 	BL:ThrottleReagentBankRecount()

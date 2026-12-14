@@ -1454,6 +1454,7 @@ end
 function E:UpdateMisc(skipCallback)
 	AFK:Toggle()
 	Blizzard:QuestLevelToggle()
+	if Blizzard.UpdateMythicPlus then Blizzard:UpdateMythicPlus() end
 	Blizzard:UndressButtonToggle()
 	TotemTracker:PositionAndSize()
 

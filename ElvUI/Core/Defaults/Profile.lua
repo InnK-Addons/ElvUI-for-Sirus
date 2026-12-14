@@ -32,6 +32,7 @@ P.general = {
 	questRewardMostValueIcon = true,
 	questRewardSelect = false,
 	showQuestLevel = false,
+	mythicPlusTracker = true,
 	undressButton = false,
 	questXPPercent = true,
 	gameMenuScale = 1,

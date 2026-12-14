@@ -231,6 +231,13 @@ blizz.quest.args.questRewardMostValueIcon = ACH:Toggle(L["Mark Quest Reward"], L
 blizz.quest.args.questXPPercent = ACH:Toggle(L["XP Quest Percent"], nil, 2)
 blizz.quest.args.questRewardSelect = ACH:Toggle(L["Select Quest Reward"], L["Automatically select the quest reward with the highest vendor sell value."], 3)
 blizz.quest.args.showQuestLevel = ACH:Toggle(L["Show Quest Level"], L["Display the quest level in front of each quest title in the Quest Log."], 4, nil, nil, nil, nil, function(info, value) E.db.general[info[#info]] = value BL:QuestLevelToggle() end)
+if BL.InitializeMythicPlus then
+	blizz.quest.args.mythicPlusTracker = ACH:Toggle(L["Mythic+ Tracker"], L["Replace the objective tracker and the SirusMythicPlus overlay during a keystone run."], 5, nil, nil, nil, nil, function(info, value)
+		E.db.general[info[#info]] = value
+		BL:UpdateMythicPlus()
+	end)
+	blizz.quest.args.previewMythicPlus = ACH:Execute(L["Preview Mythic+ Tracker"], "/ekey", 6, function() BL:ToggleMythicPlusPreview() end)
+end
 blizz.quest.inline = true
 
 blizz.raidControl = ACH:Group(L["RAID_CONTROL"], nil, 30, nil, function(info) return E.db.general.raidUtility[info[#info]] end, function(info, value) E.db.general.raidUtility[info[#info]] = value end)
