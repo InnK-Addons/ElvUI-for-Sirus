@@ -2410,6 +2410,248 @@ function S:ColorizeStatPane(frame)
 	frame.rightGrad:SetGradientAlpha("Horizontal", r, g, b, 0, r, g, b, 0.35)
 end
 
+local SetSwap = {overlays = {}}
+SetSwap.SPELL = 374135
+SetSwap.SLOTS = {"Head", "Shoulder", "Chest", "Hands", "Legs"}
+SetSwap.ROLES = {
+	[1] = {"M", "M", "T"}, [2] = {"H", "T", "M"}, [3] = {"R", "R", "R"}, [4] = {"M", "M", "M"},
+	[5] = {"H", "H", "C"}, [6] = {"M", "M", "M"}, [7] = {"C", "M", "H"}, [8] = {"C", "C", "C"},
+	[9] = {"C", "C", "C"}, [11] = {"C", "M", "H"},
+}
+
+function SetSwap.FlagSpecs(flag)
+	local specs = {}
+	for i = 1, 3 do
+		if bit.band(flag, bit.lshift(1, i - 1)) ~= 0 then
+			specs[#specs + 1] = i
+		end
+	end
+	return specs
+end
+
+function SetSwap.SpecName(spec)
+	return spec and (GetTalentTabInfo(spec)) or L["Choose manually"]
+end
+
+function SetSwap:BuildIndex()
+	if self.byItem then return end
+	local classID = select(3, UnitClass("player"))
+	self.isDruid = classID == 11
+	self.roles = SetSwap.ROLES[classID] or {}
+	self.byItem, self.groups = {}, {}
+	for _, set in pairs(_G.EJ_ITEMSET_DATA or {}) do
+		if set[5] == classID then
+			local key = set[1].."|"..set[3]
+			self.groups[key] = self.groups[key] or {}
+			tinsert(self.groups[key], set)
+			for _, itemID in ipairs(set[8]) do
+				self.byItem[itemID] = {key = key, flag = set[6], set = set}
+			end
+		end
+	end
+end
+
+function SetSwap:ItemSpecs(itemID)
+	local own = itemID and self.byItem[itemID]
+	if not own then return end
+	local ownSpecs = SetSwap.FlagSpecs(own.flag)
+	local ownRole = self.roles[ownSpecs[1]]
+	local avail
+	for _, set in ipairs(self.groups[own.key]) do
+		local twin = self.isDruid and set[6] == own.flag and set ~= own.set
+		if set[6] ~= own.flag or twin then
+			for _, spec in ipairs(SetSwap.FlagSpecs(set[6])) do
+				if self.roles[spec] == ownRole and (twin or not tContains(ownSpecs, spec)) then
+					avail = avail or {}
+					avail[spec] = true
+				end
+			end
+		end
+	end
+	return avail
+end
+
+function SetSwap:Refresh()
+	if InCombatLockdown() then return end
+	local spec = E.private.character.itemSetSwapSpec
+	self.anySpec = {}
+	for _, overlay in ipairs(self.overlays) do
+		overlay.itemID = GetInventoryItemID("player", overlay.slotID)
+		overlay.avail = self:ItemSpecs(overlay.itemID)
+		if overlay.avail then
+			for s in pairs(overlay.avail) do
+				self.anySpec[s] = true
+			end
+		end
+		local active = overlay.avail and (not spec or overlay.avail[spec])
+		overlay:SetAttribute("type", active and "spell" or nil)
+		if active then
+			overlay:SetBackdropBorderColor(0.1, 0.9, 0.3)
+		else
+			overlay:SetBackdropBorderColor(0.4, 0.4, 0.4)
+		end
+		overlay:SetShown(self.mode and overlay.avail ~= nil)
+	end
+	self.button:SetChecked(self.mode)
+end
+
+function SetSwap:SetMode(on)
+	if InCombatLockdown() then return end
+	self.mode = on
+	self:Refresh()
+end
+
+SetSwap.Release = function()
+	if not SetSwap.holdUntil then return end
+	SetSwap.holdUntil = nil
+	_G.ChooseItemFrame:RegisterCustomEvent("TOKEN_CHOICE_UPDATE")
+end
+
+function SetSwap:Hold()
+	self.holdUntil = GetTime() + 5
+	_G.ChooseItemFrame:UnregisterCustomEvent("TOKEN_CHOICE_UPDATE")
+	C_Timer:After(5.1, function()
+		if SetSwap.holdUntil and GetTime() >= SetSwap.holdUntil then
+			SetSwap.Release()
+		end
+	end)
+end
+
+function SetSwap:OnChoice()
+	local held = self.holdUntil ~= nil
+	C_Timer:After(0, SetSwap.Release)
+	local spec = E.private.character.itemSetSwapSpec
+	if not (held and spec) then return end
+	for i = 1, _G.C_ItemChoice.GetNumOptions() do
+		local _, _, optionSpec = _G.C_ItemChoice.GetOptionInfo(i)
+		if optionSpec == spec then
+			_G.C_ItemChoice.RequestOptionReward(i)
+			return
+		end
+	end
+end
+
+function SetSwap:OnEvent(event, unit, spellName)
+	if event == "TOKEN_CHOICE_UPDATE" then
+		self:OnChoice()
+	elseif event == "TOKEN_CHOICE_CLOSE" then
+		C_Timer:After(0.2, function() SetSwap:Refresh() end)
+		C_Timer:After(1, function() SetSwap:Refresh() end)
+	elseif event == "UI_ERROR_MESSAGE" then
+		SetSwap.Release()
+	elseif event == "UNIT_SPELLCAST_FAILED" then
+		if unit == "player" and spellName == self.spellName then
+			SetSwap.Release()
+		end
+	elseif event ~= "UNIT_INVENTORY_CHANGED" or unit == "player" then
+		self:Refresh()
+	end
+end
+
+function SetSwap:ShowMenu()
+	self:Refresh()
+	local spec = E.private.character.itemSetSwapSpec
+	local menu = {{text = L["Item set swap spec"], isTitle = true, notCheckable = true}}
+	for i = 1, GetNumTalentTabs() do
+		local name, icon = GetTalentTabInfo(i)
+		menu[#menu + 1] = {text = name, icon = icon, checked = spec == i, disabled = not self.anySpec[i], func = function()
+			E.private.character.itemSetSwapSpec = i
+			SetSwap:Refresh()
+		end}
+	end
+	menu[#menu + 1] = {text = L["Choose manually"], checked = spec == nil, func = function()
+		E.private.character.itemSetSwapSpec = nil
+		SetSwap:Refresh()
+	end}
+	self.menu = self.menu or CreateFrame("Frame", "ElvUI_ItemSetSwapMenu", E.UIParent, "UIDropDownMenuTemplate")
+	_G.EasyMenu(menu, self.menu, self.button, 0, 0, "MENU")
+end
+
+function SetSwap.OverlayOnEnter(overlay)
+	if GetInventoryItemID("player", overlay.slotID) ~= overlay.itemID then
+		SetSwap:Refresh()
+	end
+	GameTooltip:SetOwner(overlay, "ANCHOR_RIGHT")
+	GameTooltip:SetInventoryItem("player", overlay.slotID)
+	if overlay.avail then
+		local spec = E.private.character.itemSetSwapSpec
+		local names = {}
+		for s in pairs(overlay.avail) do
+			names[#names + 1] = SetSwap.SpecName(s)
+		end
+		GameTooltip:AddLine(format(L["Can be swapped to: %s"], table.concat(names, ", ")), 0.1, 0.9, 0.3)
+		if spec and not overlay.avail[spec] then
+			GameTooltip:AddLine(format(L["Does not swap to %s"], SetSwap.SpecName(spec)), 0.6, 0.6, 0.6)
+		else
+			GameTooltip:AddLine(format(L["Click: swap (%s)"], SetSwap.SpecName(spec)), 0.1, 0.9, 0.3)
+		end
+	end
+	GameTooltip:Show()
+end
+
+function SetSwap.OverlayPreClick(overlay)
+	if E.private.character.itemSetSwapSpec and overlay:GetAttribute("type") then
+		SetSwap:Hold()
+	end
+end
+
+function SetSwap.Setup(button)
+	if SetSwap.button or InCombatLockdown() or not _G.C_ItemChoice or not _G.ChooseItemFrame then return end
+	SetSwap.button = button
+	SetSwap.spellName = GetSpellInfo(SetSwap.SPELL)
+	SetSwap:BuildIndex()
+
+	local toggle = CreateFrame("Button", "ElvUI_ItemSetSwapToggle", button, "SecureActionButtonTemplate")
+	toggle:SetAllPoints(button)
+	toggle:SetFrameLevel(button:GetFrameLevel() + 2)
+	toggle:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	toggle:SetAttribute("shift-type1", "spell")
+	toggle:SetAttribute("spell", SetSwap.spellName)
+	toggle:SetScript("PostClick", function(_, mouseButton)
+		if IsShiftKeyDown() and mouseButton == "LeftButton" then return end
+		if mouseButton == "RightButton" then
+			SetSwap:ShowMenu()
+		else
+			SetSwap:SetMode(not SetSwap.mode)
+		end
+	end)
+	toggle:SetScript("OnEnter", function()
+		button:GetScript("OnEnter")(button)
+		GameTooltip:AddLine(" ")
+		GameTooltip:AddLine(L["Left click: swap mode, right click: spec"], 0.1, 0.9, 0.3)
+		GameTooltip:AddLine(format(L["Spec: %s"], SetSwap.SpecName(E.private.character.itemSetSwapSpec)), 1, 1, 1)
+		GameTooltip:Show()
+	end)
+	toggle:SetScript("OnLeave", GameTooltip_Hide)
+
+	for _, name in ipairs(SetSwap.SLOTS) do
+		local slot = _G["Character"..name.."Slot"]
+		local overlay = CreateFrame("Button", "ElvUI_ItemSetSwap"..name, slot, "SecureActionButtonTemplate")
+		overlay.slotID = slot:GetID()
+		overlay:SetAllPoints(slot)
+		overlay:SetFrameLevel(slot:GetFrameLevel() + 5)
+		overlay:RegisterForClicks("LeftButtonUp")
+		overlay:SetAttribute("spell", SetSwap.spellName)
+		overlay:SetAttribute("target-slot", overlay.slotID)
+		overlay:SetBackdrop({edgeFile = E.media.blankTex, edgeSize = 2})
+		overlay:SetScript("OnEnter", SetSwap.OverlayOnEnter)
+		overlay:SetScript("OnLeave", GameTooltip_Hide)
+		overlay:SetScript("PreClick", SetSwap.OverlayPreClick)
+		overlay:Hide()
+		tinsert(SetSwap.overlays, overlay)
+	end
+
+	local events = CreateFrame("Frame")
+	events:RegisterCustomEvent("TOKEN_CHOICE_UPDATE")
+	events:RegisterCustomEvent("TOKEN_CHOICE_CLOSE")
+	events:RegisterEvent("UI_ERROR_MESSAGE")
+	events:RegisterEvent("UNIT_SPELLCAST_FAILED")
+	events:RegisterEvent("UNIT_INVENTORY_CHANGED")
+	events:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
+	events:RegisterEvent("PLAYER_REGEN_ENABLED")
+	events:SetScript("OnEvent", function(_, ...) SetSwap:OnEvent(...) end)
+end
+
 local function LoadSkin()
 	if not E.private.skins.blizzard.enable or not E.private.skins.blizzard.character then return end
 
@@ -2528,6 +2770,7 @@ local function LoadSkin()
 			local point = ElvUI_PaperDollSidebarTab1 and ElvUI_PaperDollSidebarTab1 or PaperDollSidebarTab1
 			PaperDollFrameItemSetSwapButton:SetFrameLevel(level+1)
 			PaperDollFrameItemSetSwapButton:SetPoint("RIGHT",point,"LEFT",-4,0)
+			SetSwap.Setup(PaperDollFrameItemSetSwapButton)
 		end
 	end)
 	PaperDollFrame.StatsInset:StripTextures()
