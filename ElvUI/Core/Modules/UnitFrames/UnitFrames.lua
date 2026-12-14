@@ -1295,17 +1295,17 @@ function ElvUF:DisableBlizzard(unit)
 	elseif (unit == "targettarget") and E.private.unitframe.disabledBlizzardFrames.target then
 		HandleFrame(TargetFrameToT)
 	elseif (unit:match"(boss)%d?$" == "boss") and E.private.unitframe.disabledBlizzardFrames.boss then
-		local id = unit:match"boss(%d)"
+		local container = _G.BossTargetFrameContainer
+		if container and container:GetParent() ~= hiddenParent then
+			HandleFrame(container)
+		end
 
+		local id = unit:match"boss(%d)"
 		if id then
 			HandleFrame("Boss"..id.."TargetFrame")
 		else
 			for i = 1, MAX_BOSS_FRAMES do
 				HandleFrame(format("Boss%dTargetFrame", i))
-			end
-
-			if _G.BossTargetFrameContainer then
-				HandleFrame(_G.BossTargetFrameContainer)
 			end
 		end
 	elseif (unit:match"(party)%d?$" == "party") and E.private.unitframe.disabledBlizzardFrames.party then
