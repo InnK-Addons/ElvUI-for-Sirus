@@ -2413,67 +2413,121 @@ end
 local SetSwap = {overlays = {}}
 SetSwap.SPELL = 374135
 SetSwap.SLOTS = {"Head", "Shoulder", "Chest", "Hands", "Legs"}
-SetSwap.ROLES = {
-	[1] = {"M", "M", "T"}, [2] = {"H", "T", "M"}, [3] = {"R", "R", "R"}, [4] = {"M", "M", "M"},
-	[5] = {"H", "H", "C"}, [6] = {"M", "M", "M"}, [7] = {"C", "M", "H"}, [8] = {"C", "C", "C"},
-	[9] = {"C", "C", "C"}, [11] = {"C", "M", "H"},
+SetSwap.GROUPS = {
+	[1] = {{1041, 1043}, {1073, 1074}, {1110, 1111}},
+	[3] = {{1044, 1045, 1046}, {1076, 1077, 1078}, {1116, 1117, 1118}},
+	[4] = {{1047, 1048, 1049}, {1079, 1080, 1081}, {1119, 1120, 1121}},
+	[5] = {{1065, 1066}, {1102, 1103}, {1122, 1123}},
+	[6] = {{1058, 1059, 1060}, {1092, 1093, 1094}, {1095, 1096, 1097}, {1125, 1126, 1127}, {1128, 1129, 1130}},
+	[8] = {{1050, 1051, 1052}, {1082, 1083, 1084}, {1134, 1135, 1136}},
+	[9] = {{1053, 1054, 1055}, {1085, 1086, 1087}, {1137, 1138, 1139}},
+	[11] = {{cat = 1056, bear = 1057}, {cat = 1088, bear = 1089}, {cat = 1141, bear = 1142}},
+}
+SetSwap.LEGACY = {
+	[1] = {30118, 30119, 30120, 30121, 30122, 103411, 103412, 103413, 103414, 103415, 151605, 151606, 151607, 151608, 151609},
+	[3] = {30139, 30140, 30141, 30142, 30143, 103431, 103432, 103433, 103434, 103435, 151625, 151626, 151627, 151628, 151629},
+	[4] = {30144, 30145, 30146, 30148, 30149, 103436, 103437, 103438, 103439, 103440, 151630, 151631, 151632, 151633, 151634},
+	[5] = {30150, 30151, 30152, 30153, 30154, 103441, 103442, 103443, 103444, 103445, 151635, 151636, 151637, 151638, 151639},
+	[6] = {
+		80861, 80867, 80927, 81241, 82812, 87494, 87589, 87601, 87612, 90600,
+		103491, 103492, 103493, 103494, 103495, 103496, 103497, 103498, 103499, 103500,
+		151685, 151686, 151687, 151688, 151689, 151690, 151691, 151692, 151693, 151694,
+	},
+	[8] = {30196, 30205, 30206, 30207, 30210, 103466, 103467, 103468, 103469, 103470, 151660, 151661, 151662, 151663, 151664},
+	[9] = {30211, 30212, 30213, 30214, 30215, 103471, 103472, 103473, 103474, 103475, 151665, 151666, 151667, 151668, 151669},
+	[11] = {30222, 30223, 30228, 30229, 30230, 103481, 103482, 103483, 103484, 103485, 151675, 151676, 151677, 151678, 151679},
 }
 
-function SetSwap.FlagSpecs(flag)
-	local specs = {}
-	for i = 1, 3 do
-		if bit.band(flag, bit.lshift(1, i - 1)) ~= 0 then
-			specs[#specs + 1] = i
-		end
-	end
-	return specs
+function SetSwap.SpecName(spec)
+	if spec == "cat" then return L["Cat"], "Interface\\Icons\\Ability_Druid_CatForm" end
+	if spec == "bear" then return L["Bear"], "Interface\\Icons\\Ability_Racial_BearForm" end
+	if spec then return GetTalentTabInfo(spec) end
+	return L["Choose manually"]
 end
 
-function SetSwap.SpecName(spec)
-	return spec and (GetTalentTabInfo(spec)) or L["Choose manually"]
+function SetSwap:Selected()
+	local spec = E.private.character.itemSetSwapSpec
+	if self.isDruid and (spec == "cat" or spec == "bear") then return spec end
+	if spec == 1 or spec == 3 or (spec == 2 and not self.isDruid) then return spec end
 end
 
 function SetSwap:BuildIndex()
-	if self.byItem then return end
+	if self.byItem or not _G.EJ_ITEMSET_DATA then return end
 	local classID = select(3, UnitClass("player"))
 	self.isDruid = classID == 11
-	self.roles = SetSwap.ROLES[classID] or {}
-	self.byItem, self.groups = {}, {}
-	for _, set in pairs(_G.EJ_ITEMSET_DATA or {}) do
-		if set[5] == classID then
-			local key = set[3]
-			self.groups[key] = self.groups[key] or {}
-			tinsert(self.groups[key], set)
-			for _, itemID in ipairs(set[8]) do
-				self.byItem[itemID] = {key = key, flag = set[6], set = set}
-			end
+	self.specs = self.isDruid and {1, "cat", "bear", 3} or {1, 2, 3}
+	self.byItem, self.groups, self.setIDs, self.loading, self.targets = {}, {}, {}, {}, {}
+	for _, group in ipairs(SetSwap.GROUPS[classID] or {}) do
+		for _, setID in pairs(group) do
+			self.groups[setID] = group
 		end
 	end
-end
-
-function SetSwap:ItemSpecs(itemID)
-	local own = itemID and self.byItem[itemID]
-	if not own then return end
-	local ownSpecs = SetSwap.FlagSpecs(own.flag)
-	local ownRole = self.roles[ownSpecs[1]]
-	local avail
-	for _, set in ipairs(self.groups[own.key]) do
-		local twin = self.isDruid and set[6] == own.flag and set ~= own.set
-		if set[6] ~= own.flag or twin then
-			for _, spec in ipairs(SetSwap.FlagSpecs(set[6])) do
-				if self.roles[spec] == ownRole and (twin or not tContains(ownSpecs, spec)) then
-					avail = avail or {}
-					avail[spec] = true
+	for _, itemID in ipairs(SetSwap.LEGACY[classID] or {}) do
+		self.byItem[itemID] = false
+	end
+	local buckets = {}
+	for _, set in pairs(_G.EJ_ITEMSET_DATA) do
+		if set[5] == classID and set[7] == 0 and set[9] == 3 and set[10] == 0 and (find(set[3], "^Т[456]%.") or find(set[3], "^T[456]%.")) then
+			for _, itemID in ipairs(set[8]) do
+				local slot = select(4, _G.GetItemInfoInstant(itemID))
+				if slot == "INVTYPE_ROBE" then slot = "INVTYPE_CHEST" end
+				if slot and slot ~= "" then
+					local key = set[3].."|"..set[2].."|"..slot
+					local bucket = buckets[key] or {}
+					buckets[key] = bucket
+					bucket[#bucket + 1] = itemID
+					self.byItem[itemID] = bucket
+				else
+					self.byItem[itemID] = false
 				end
 			end
 		end
 	end
+end
+
+function SetSwap:SetID(itemID)
+	if self.setIDs[itemID] then return self.setIDs[itemID] end
+	local setID = select(16, GetItemInfoEx(itemID))
+	if setID and setID > 0 then
+		self.setIDs[itemID] = setID
+	elseif not self.loading[itemID] then
+		self.loading[itemID] = true
+		GetItemInfo(itemID)
+	end
+	return setID
+end
+
+function SetSwap:ItemSpecs(itemID)
+	local bucket = self.byItem[itemID]
+	if not bucket then return end
+	if self.targets[itemID] then return self.targets[itemID] end
+	local own = self:SetID(itemID)
+	local group = self.groups[own]
+	if not group then return end
+	local avail, complete = {}, true
+	for _, id in ipairs(bucket) do
+		local setID = self:SetID(id)
+		if not setID or setID == 0 then complete = false end
+		for spec, target in pairs(group) do
+			if target ~= own and target == setID then
+				if avail[spec] then return end
+				avail[spec] = id
+			end
+		end
+	end
+	if not complete then return end
+	for spec, target in pairs(group) do
+		if target ~= own and not avail[spec] then return end
+	end
+	self.targets[itemID] = avail
 	return avail
 end
 
 function SetSwap:Refresh()
 	if InCombatLockdown() then return end
-	local spec = E.private.character.itemSetSwapSpec
+	self:BuildIndex()
+	if not self.byItem then return end
+	local spec = self:Selected()
 	self.anySpec = {}
 	for _, overlay in ipairs(self.overlays) do
 		overlay.itemID = GetInventoryItemID("player", overlay.slotID)
@@ -2484,12 +2538,7 @@ function SetSwap:Refresh()
 			end
 		end
 		local isSet = overlay.itemID and self.byItem[overlay.itemID] ~= nil
-		local active
-		if spec then
-			active = overlay.avail and overlay.avail[spec]
-		else
-			active = isSet
-		end
+		local active = isSet and (not spec or not overlay.avail or overlay.avail[spec])
 		overlay:SetAttribute("type", active and "spell" or nil)
 		if not active then
 			overlay:SetBackdropBorderColor(0.4, 0.4, 0.4)
@@ -2503,68 +2552,113 @@ function SetSwap:Refresh()
 	self.button:SetChecked(self.mode)
 end
 
+function SetSwap:Release()
+	self.pending = nil
+	if self.held then
+		self.held = nil
+		_G.ChooseItemFrame:RegisterCustomEvent("TOKEN_CHOICE_UPDATE")
+	end
+end
+
 function SetSwap:SetMode(on)
 	if InCombatLockdown() then return end
+	self:Release()
 	self.mode = on
 	self:Refresh()
 end
 
-SetSwap.Release = function()
-	if not SetSwap.holdUntil then return end
-	SetSwap.holdUntil = nil
-	_G.ChooseItemFrame:RegisterCustomEvent("TOKEN_CHOICE_UPDATE")
-end
+function SetSwap:Hold(overlay)
+	if self.pending then
+		self:Release()
+		return
+	end
+	local spec = self:Selected()
+	local slot = overlay.slotID
+	if not (self.mode and spec and overlay.avail and overlay.avail[spec]) or InCombatLockdown() then return end
+	if GetInventoryItemID("player", slot) ~= overlay.itemID or _G.ChooseItemFrame:IsShown() then return end
+	local guid = C_Item.GetInventoryItemGUID("player", slot)
+	if not guid then return end
 
-function SetSwap:Hold()
-	self.holdUntil = GetTime() + 5
+	local pending = {slot = slot, itemID = overlay.itemID, guid = guid, spec = spec, targets = overlay.avail, expires = GetTime() + 5}
+	self.pending = pending
+	self.held = true
 	_G.ChooseItemFrame:UnregisterCustomEvent("TOKEN_CHOICE_UPDATE")
-	C_Timer:After(5.1, function()
-		if SetSwap.holdUntil and GetTime() >= SetSwap.holdUntil then
-			SetSwap.Release()
-		end
+	C_Timer:After(5, function()
+		if self.pending == pending then self:Release() end
 	end)
 end
 
-function SetSwap:OnChoice()
-	local held = self.holdUntil ~= nil
-	C_Timer:After(0, SetSwap.Release)
-	local spec = E.private.character.itemSetSwapSpec
-	if not (held and spec) then return end
-	for i = 1, _G.C_ItemChoice.GetNumOptions() do
-		local _, _, optionSpec = _G.C_ItemChoice.GetOptionInfo(i)
-		if optionSpec == spec then
-			_G.C_ItemChoice.RequestOptionReward(i)
-			return
-		end
-	end
-	_G.ChooseItemFrame:OnEvent("TOKEN_CHOICE_UPDATE")
+function SetSwap:MatchesSource(pending)
+	return self.mode and not InCombatLockdown() and GetTime() < pending.expires and self:Selected() == pending.spec
+		and GetInventoryItemID("player", pending.slot) == pending.itemID
+		and C_Item.GetInventoryItemGUID("player", pending.slot) == pending.guid
 end
 
-function SetSwap:OnEvent(event, unit, spellName)
+function SetSwap:MatchChoice(pending)
+	if not self:MatchesSource(pending) then return end
+	local expected = {}
+	local count = 0
+	for spec, itemID in pairs(pending.targets) do
+		expected[itemID] = spec
+		count = count + 1
+	end
+	if _G.C_ItemChoice.GetNumOptions() ~= count then return end
+	local match
+	for i = 1, count do
+		local itemID, amount, optionSpec = _G.C_ItemChoice.GetOptionInfo(i)
+		local spec = expected[itemID]
+		if not spec or amount ~= 1 or optionSpec ~= (self.isDruid and 2 or spec) then return end
+		expected[itemID] = nil
+		if spec == pending.spec then match = i end
+	end
+	return match
+end
+
+function SetSwap:OnChoice()
+	if not self.held then return end
+	local pending = self.pending
+	self.pending = nil
+	C_Timer:After(0, function()
+		if not self.pending then self:Release() end
+	end)
+	local index = pending and self:MatchChoice(pending)
+	if not index or not _G.C_ItemChoice.RequestOptionReward(index) then
+		_G.ChooseItemFrame:OnEvent("TOKEN_CHOICE_UPDATE")
+	end
+end
+
+function SetSwap:OnEvent(event, arg1, arg2)
 	if event == "TOKEN_CHOICE_UPDATE" then
 		self:OnChoice()
 	elseif event == "TOKEN_CHOICE_CLOSE" then
+		self:Release()
 		C_Timer:After(0.2, function() SetSwap:Refresh() end)
 		C_Timer:After(1, function() SetSwap:Refresh() end)
-	elseif event == "UI_ERROR_MESSAGE" then
-		SetSwap.Release()
-	elseif event == "UNIT_SPELLCAST_FAILED" then
-		if unit == "player" and spellName == self.spellName then
-			SetSwap.Release()
+	elseif event == "ITEM_DATA_LOAD_RESULT" then
+		if self.loading and self.loading[arg1] then
+			self.loading[arg1] = nil
+			if arg2 then self:Refresh() end
 		end
-	elseif event ~= "UNIT_INVENTORY_CHANGED" or unit == "player" then
+	elseif event == "UI_ERROR_MESSAGE" or event == "PLAYER_REGEN_DISABLED" then
+		self:Release()
+	elseif event == "UNIT_SPELLCAST_FAILED" or event == "UNIT_SPELLCAST_INTERRUPTED" then
+		if arg1 == "player" and arg2 == self.spellName then self:Release() end
+	elseif event ~= "UNIT_INVENTORY_CHANGED" or arg1 == "player" then
+		if self.pending and not self:MatchesSource(self.pending) then self:Release() end
 		self:Refresh()
 	end
 end
 
 function SetSwap:ShowMenu()
+	self:Release()
 	self:Refresh()
-	local spec = E.private.character.itemSetSwapSpec
+	if not self.anySpec then return end
+	local spec = self:Selected()
 	local menu = {{text = L["Item set swap spec"], isTitle = true, notCheckable = true}}
-	for i = 1, GetNumTalentTabs() do
-		local name, icon = GetTalentTabInfo(i)
-		menu[#menu + 1] = {text = name, icon = icon, checked = spec == i, disabled = not self.anySpec[i], func = function()
-			E.private.character.itemSetSwapSpec = i
+	for _, key in ipairs(self.specs) do
+		local name, icon = SetSwap.SpecName(key)
+		menu[#menu + 1] = {text = name, icon = icon, checked = spec == key, disabled = not self.anySpec[key], func = function()
+			E.private.character.itemSetSwapSpec = key
 			SetSwap:Refresh()
 		end}
 	end
@@ -2582,16 +2676,16 @@ function SetSwap.OverlayOnEnter(overlay)
 	end
 	GameTooltip:SetOwner(overlay, "ANCHOR_RIGHT")
 	GameTooltip:SetInventoryItem("player", overlay.slotID)
-	local spec = E.private.character.itemSetSwapSpec
+	local spec = SetSwap:Selected()
 	if overlay.avail then
 		local names = {}
-		for s in pairs(overlay.avail) do
-			names[#names + 1] = SetSwap.SpecName(s)
+		for _, key in ipairs(SetSwap.specs) do
+			if overlay.avail[key] then names[#names + 1] = SetSwap.SpecName(key) end
 		end
 		GameTooltip:AddLine(format(L["Can be swapped to: %s"], table.concat(names, ", ")), 0.1, 0.9, 0.3)
 	end
 	if overlay:GetAttribute("type") then
-		GameTooltip:AddLine(format(L["Click: swap (%s)"], SetSwap.SpecName(spec)), 0.1, 0.9, 0.3)
+		GameTooltip:AddLine(format(L["Click: swap (%s)"], SetSwap.SpecName(overlay.avail and spec)), 0.1, 0.9, 0.3)
 	elseif spec then
 		GameTooltip:AddLine(format(L["Does not swap to %s"], SetSwap.SpecName(spec)), 0.6, 0.6, 0.6)
 	end
@@ -2599,9 +2693,7 @@ function SetSwap.OverlayOnEnter(overlay)
 end
 
 function SetSwap.OverlayPreClick(overlay)
-	if E.private.character.itemSetSwapSpec and overlay:GetAttribute("type") then
-		SetSwap:Hold()
-	end
+	if overlay:GetAttribute("type") then SetSwap:Hold(overlay) end
 end
 
 function SetSwap.Setup(button)
@@ -2609,6 +2701,7 @@ function SetSwap.Setup(button)
 	SetSwap.button = button
 	SetSwap.spellName = GetSpellInfo(SetSwap.SPELL)
 	SetSwap:BuildIndex()
+	button:HookScript("OnHide", function() SetSwap:Release() end)
 
 	local toggle = CreateFrame("Button", "ElvUI_ItemSetSwapToggle", button, "SecureActionButtonTemplate")
 	toggle:SetAllPoints(button)
@@ -2628,7 +2721,7 @@ function SetSwap.Setup(button)
 		button:GetScript("OnEnter")(button)
 		GameTooltip:AddLine(" ")
 		GameTooltip:AddLine(L["Left click: swap mode, right click: spec"], 0.1, 0.9, 0.3)
-		GameTooltip:AddLine(format(L["Spec: %s"], SetSwap.SpecName(E.private.character.itemSetSwapSpec)), 1, 1, 1)
+		GameTooltip:AddLine(format(L["Spec: %s"], SetSwap.SpecName(SetSwap:Selected())), 1, 1, 1)
 		GameTooltip:Show()
 	end)
 	toggle:SetScript("OnLeave", GameTooltip_Hide)
@@ -2653,12 +2746,16 @@ function SetSwap.Setup(button)
 	local events = CreateFrame("Frame")
 	events:RegisterCustomEvent("TOKEN_CHOICE_UPDATE")
 	events:RegisterCustomEvent("TOKEN_CHOICE_CLOSE")
+	events:RegisterEvent("ITEM_DATA_LOAD_RESULT")
+	events:RegisterEvent("PLAYER_REGEN_DISABLED")
+	events:RegisterEvent("UNIT_SPELLCAST_INTERRUPTED")
 	events:RegisterEvent("UI_ERROR_MESSAGE")
 	events:RegisterEvent("UNIT_SPELLCAST_FAILED")
 	events:RegisterEvent("UNIT_INVENTORY_CHANGED")
 	events:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
 	events:RegisterEvent("PLAYER_REGEN_ENABLED")
 	events:SetScript("OnEvent", function(_, ...) SetSwap:OnEvent(...) end)
+	SetSwap:Refresh()
 end
 
 local function LoadSkin()
