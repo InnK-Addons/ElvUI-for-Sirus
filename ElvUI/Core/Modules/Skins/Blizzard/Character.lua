@@ -2529,6 +2529,7 @@ function SetSwap:OnChoice()
 			return
 		end
 	end
+	_G.ChooseItemFrame:OnEvent("TOKEN_CHOICE_UPDATE")
 end
 
 function SetSwap:OnEvent(event, unit, spellName)
