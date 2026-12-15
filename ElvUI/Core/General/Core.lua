@@ -1238,7 +1238,7 @@ do
 
 			if E.db.movers then
 				local bar2mover, bar3mover, bar5mover, bar6mover = E.db.movers.ElvAB_2, E.db.movers.ElvAB_3, E.db.movers.ElvAB_5, E.db.movers.ElvAB_6
-				if bar6mover == 'BOTTOM,ElvUI_Bar2,TOP,0,2' then bar6mover = ActionBars.barDefaults.bar2.position end
+				if bar6mover == 'BOTTOM,ElvUI_Bar2,TOP,0,2' then bar6mover = 'BOTTOM,ElvUI_Bar5,TOP,0,2' end
 				E.db.movers.ElvAB_2, E.db.movers.ElvAB_3, E.db.movers.ElvAB_5, E.db.movers.ElvAB_6 = bar6mover, bar5mover, bar2mover, bar3mover
 			end
 
@@ -1913,6 +1913,190 @@ function E:DBConvertEnhanced()
 	end
 end
 
+function E:ConvertLegacyProfile(db)
+	if type(db) ~= 'table' then return end
+
+	local function Get(tbl, key)
+		local sub = tbl[key]
+		if type(sub) ~= 'table' then
+			sub = {}
+			tbl[key] = sub
+		end
+		return sub
+	end
+
+	local function Fill(dst, src)
+		for key, value in next, src do
+			if type(value) == 'table' then
+				Fill(Get(dst, key), value)
+			elseif dst[key] == nil then
+				dst[key] = value
+			end
+		end
+	end
+
+	local chat, plates = Get(db, 'chat'), Get(db, 'nameplates')
+	local legacy = chat.panelColorConverted or plates.fpClassColorConverted or plates.npNameClassColorConverted
+	chat.panelColorConverted, plates.fpClassColorConverted, plates.npNameClassColorConverted = nil, nil, nil
+	if not legacy or db.dbConverted then return end
+
+	local actionbar = Get(db, 'actionbar')
+	local keepRatio = actionbar.keepButtonSizeRatio
+	for _, name in ipairs({ 'bar1', 'bar2', 'bar3', 'bar4', 'bar5', 'bar6', 'barPet', 'stanceBar' }) do
+		local bar = Get(actionbar, name)
+		if bar.buttonheight ~= nil then bar.buttonHeight, bar.buttonheight = bar.buttonheight, nil end
+		if keepRatio ~= nil then bar.keepSizeRatio = keepRatio end
+	end
+	actionbar.keepButtonSizeRatio = nil
+
+	local bars = {
+		bar1 = { enabled = true, buttons = 12, buttonsPerRow = 12, point = 'BOTTOMLEFT', backdrop = false },
+		bar2 = { enabled = false, buttons = 12, buttonsPerRow = 12, point = 'BOTTOMLEFT', backdrop = false },
+		bar3 = { enabled = true, buttons = 6, buttonsPerRow = 6, point = 'BOTTOMLEFT', backdrop = false },
+		bar4 = { enabled = true, buttons = 12, buttonsPerRow = 1, point = 'TOPRIGHT', backdrop = true },
+		bar5 = { enabled = true, buttons = 6, buttonsPerRow = 6, point = 'BOTTOMLEFT', backdrop = false },
+		bar6 = { enabled = false, buttons = 12, buttonsPerRow = 12, point = 'BOTTOMLEFT', backdrop = false },
+	}
+	Fill(actionbar, bars)
+
+	local castbarY = E.Spacing - E.Border
+	local movers = Get(db, 'movers')
+	Fill(movers, {
+		ElvAB_1 = 'BOTTOM,ElvUIParent,BOTTOM,0,4',
+		ElvAB_2 = 'BOTTOM,ElvUI_Bar1,TOP,0,2',
+		ElvAB_3 = 'LEFT,ElvUI_Bar1,RIGHT,4,0',
+		ElvAB_5 = 'RIGHT,ElvUI_Bar1,LEFT,-4,0',
+		ElvAB_6 = 'BOTTOM,ElvUI_Bar2,TOP,0,2',
+		ElvBar_Pet = actionbar.bar4.enabled and 'RIGHT,ElvUI_Bar4,LEFT,-4,0' or 'RIGHT,ElvUIParent,RIGHT,-4,0',
+		ShiftAB = 'TOPLEFT,ElvUIParent,TOPLEFT,4,-4',
+		TotemBarMover = 'TOPLEFT,LeftChatPanel,TOPRIGHT,14,0',
+		BNETMover = 'TOPRIGHT,ElvUI_MinimapHolder,BOTTOMRIGHT,0,-10',
+		LootFrameMover = 'TOP,ElvUIParent,TOP,0,-50',
+		ThreatBarMover = 'TOPRIGHT,ElvUIParent,TOPRIGHT,-3,-245',
+		ExperienceBarMover = format('LEFT,LeftChatPanel,RIGHT,%d,0', 3 * E.Spacing - E.Border),
+		ReputationBarMover = format('RIGHT,RightChatPanel,LEFT,%d,0', E.Border - 3 * E.Spacing),
+		HonorBarMover = format('RIGHT,ElvUI_ReputationBar,LEFT,%d,0', E.Border - 3 * E.Spacing),
+		ElvUF_PlayerMover = 'BOTTOMLEFT,ElvUIParent,BOTTOM,-413,68',
+		ElvUF_TargetMover = 'BOTTOMRIGHT,ElvUIParent,BOTTOM,413,68',
+		ElvUF_FocusMover = 'BOTTOMRIGHT,ElvUF_Target,TOPRIGHT,0,220',
+		ElvUF_PetMover = 'BOTTOM,ElvUIParent,BOTTOM,0,118',
+		ElvUF_TargetTargetMover = 'BOTTOM,ElvUIParent,BOTTOM,0,75',
+		ElvUF_PlayerCastbarMover = format('TOPLEFT,ElvUF_Player,BOTTOMLEFT,0,%d', castbarY),
+		ElvUF_TargetCastbarMover = format('TOPLEFT,ElvUF_Target,BOTTOMLEFT,0,%d', castbarY),
+		ElvUF_PartyMover = 'BOTTOMLEFT,ElvUIParent,BOTTOMLEFT,4,195',
+		ElvUF_Raid40Mover = 'BOTTOMLEFT,ElvUIParent,BOTTOMLEFT,4,195',
+	})
+	if not (movers.ElvUF_Raid10Mover or movers.ElvUF_Raid25Mover or movers.ElvUF_RaidMover) then
+		movers.ElvUF_RaidMover = 'BOTTOMLEFT,ElvUIParent,BOTTOMLEFT,4,195'
+	end
+
+	local cooldown = { expiringColor = { g = 0, b = 0 } }
+	for _, name in ipairs({ 'daysIndicator', 'hoursIndicator', 'minutesIndicator', 'secondsIndicator', 'expireIndicator' }) do
+		cooldown[name] = { r = 1, g = 1, b = 1 }
+	end
+	for _, owner in ipairs({ db, actionbar, Get(db, 'auras'), Get(db, 'bags'), plates, Get(db, 'unitframe') }) do
+		Fill(Get(owner, 'cooldown'), cooldown)
+	end
+
+	local databar = { orientation = 'VERTICAL', width = 10, height = 180, fontOutline = 'NONE' }
+	Fill(db, {
+		cooldown = { secondsColor = { b = 0 } },
+		general = {
+			valuecolor = { r = 0.99, g = 0.48, b = 0.17 },
+			minimap = { size = 176, locationFont = 'PT Sans Narrow', locationFontSize = 12 },
+			totems = { sortDirection = 'ASCENDING' },
+		},
+		actionbar = { keyDown = true, microbar = { buttonsPerRow = 12 } },
+		bags = { junkDesaturate = true, strata = 'DIALOG' },
+		chat = { fontOutline = 'NONE', tabFontOutline = 'NONE', tabSelector = 'NONE', tabSelectedTextEnabled = false, fadeUndockedTabs = true, maxLines = 999, inactivityTimer = 120, throttleInterval = 30 },
+		datatexts = { fontOutline = 'NONE', panels = { LeftChatDataPanel = { left = 'Armor', middle = 'Durability', right = 'Avoidance' } } },
+		databars = { experience = databar, reputation = databar, honor = databar, petExperience = databar },
+		tooltip = { fontOutline = 'NONE', headerFontSize = 12, showElvUIUsers = false, healthBar = { font = 'Homespun', fontOutline = 'OUTLINE', fontSize = 10, height = 7 } },
+		unitframe = { colors = { borderColor = { r = 0, g = 0, b = 0 } } },
+		nameplates = {
+			filters = { ElvUI_Target = { triggers = { enable = true } } },
+			colors = { threat = {
+				goodColor = { r = 0.2, g = 0.71, b = 0 },
+				badColor = { r = 1, g = 0.18, b = 0.18 },
+				goodTransition = { r = 1, g = 0.85, b = 0.2 },
+				badTransition = { r = 1, g = 0.51, b = 0.2 },
+			} },
+			units = { TARGET = { glowStyle = 'style4' } },
+		},
+	})
+
+	local healthFormats = { ['[health:current]'] = 'CURRENT', ['[health:percent]'] = 'PERCENT', ['[health:current-percent]'] = 'CURRENT_PERCENT', ['[health:current-max]'] = 'CURRENT_MAX', ['[health:current-max-percent]'] = 'CURRENT_MAX_PERCENT', ['[health:deficit]'] = 'DEFICIT' }
+	for _, unit in ipairs({ 'ENEMY_NPC', 'ENEMY_PLAYER', 'FRIENDLY_NPC', 'FRIENDLY_PLAYER' }) do
+		local data = Get(Get(plates, 'units'), unit)
+		local isPlayer, isFriend = strfind(unit, 'PLAYER') ~= nil, strfind(unit, 'FRIENDLY') ~= nil
+
+		for _, auraType in ipairs({ 'buffs', 'debuffs' }) do
+			local auras = Get(data, auraType)
+			for _, key in ipairs({ 'priority', 'minDuration', 'maxDuration' }) do
+				if auras[key] ~= nil then Get(auras, 'filters')[key], auras[key] = auras[key], nil end
+			end
+		end
+
+		if data.nameOnly then Get(data, 'health').enable = false end
+		data.nameOnly = nil
+
+		local text = Get(Get(data, 'health'), 'text')
+		if type(text.format) == 'string' and strfind(text.format, '^%[') then text.format = healthFormats[text.format] end
+
+		Fill(data, {
+			buffs = { anchorPoint = 'TOPLEFT', growthX = 'RIGHT', size = 27, xOffset = 0, yOffset = 5, countFontSize = 9, countXOffset = 0, countYOffset = 2 },
+			debuffs = { anchorPoint = isPlayer and 'TOPRIGHT' or nil, growthX = isPlayer and 'LEFT' or nil, size = 27, countFontSize = 9, countXOffset = 0, countYOffset = 2 },
+			castbar = { yOffset = -4 },
+			eliteIcon = not isPlayer and { size = 20, xOffset = 15 } or nil,
+			iconFrame = not isPlayer and { enable = true } or nil,
+			level = (isPlayer and isFriend) and { enable = true } or nil,
+			name = isPlayer and { useClassColor = false } or nil,
+			health = { enable = isFriend or nil, text = { enable = true, format = 'CURRENT', parent = 'Nameplate' } },
+		})
+	end
+
+	local names = { Achievement = 'Achievements', BlockAmount = 'Block', BlockChance = 'Block', ['Combat Indicator'] = 'CombatIndicator', ['Combat Time'] = 'Combat', ['Crit Chance'] = 'Crit', ['ElvUI Config'] = 'ElvUI', ['Spell/Heal Power'] = 'SpellPower', ['Боевой пропуск'] = 'BattlePass', ['Звук'] = 'Volume', ['Специализации'] = 'Talent Specialization', ['Профессии'] = '' }
+	for _, name in ipairs({ 'Agility', 'Ammo', 'ArenaRating', 'Armor', 'Armor Penetration', 'Attack Power', 'Avoidance', 'Bags', 'CallToArms', 'CombatIndicator', 'Coords', 'Currencies', 'Date', 'Defense', 'Difficulty', 'Dodge', 'DPS', 'Durability', 'EnergyRegen', 'Equipment Sets', 'Experience', 'Expertise', 'Friends', 'Gold', 'Guild', 'Haste', 'HealPower', 'Hit', 'Honorable Kills', 'HPS', 'Intellect', 'Item Level', 'Location', 'Mail', 'Mana Regen', 'Micro Bar', 'MovementSpeed', 'Onslaught', 'Parry', 'Primary Stat', 'Quests', 'Reputation', 'Resilience', 'Speed', 'Spell Haste', 'Spell Hit', 'Spirit', 'Stamina', 'Strength', 'System', 'Time' }) do
+		names[name] = name
+	end
+	local function Rename(name)
+		if type(name) ~= 'string' or name == '' or strfind(name, '^LDB_') then return name end
+		return names[name] or 'LDB_'..name
+	end
+
+	local datatexts = Get(db, 'datatexts')
+	local panels = Get(datatexts, 'panels')
+	for key, panel in next, panels do
+		if type(panel) == 'table' then
+			for slot, name in next, panel do
+				panel[slot] = Rename(name)
+			end
+		else
+			panels[key] = Rename(panel)
+		end
+	end
+
+	for old, name in next, { leftChatPanel = 'LeftChatDataPanel', rightChatPanel = 'RightChatDataPanel', minimapPanels = 'MinimapPanel' } do
+		if datatexts[old] ~= nil then Get(panels, name).enable, datatexts[old] = datatexts[old], nil end
+	end
+	for old, new in next, { panelBackdrop = 'backdrop', panelTransparency = 'panelTransparency' } do
+		if datatexts[old] ~= nil then
+			for _, name in ipairs({ 'LeftChatDataPanel', 'RightChatDataPanel', 'MinimapPanel' }) do Get(panels, name)[new] = datatexts[old] end
+			datatexts[old] = nil
+		end
+	end
+
+	local auras = Get(db, 'auras')
+	for _, auraType in ipairs({ 'buffs', 'debuffs' }) do
+		local data = Get(auras, auraType)
+		if auras.font ~= nil then data.countFont, data.timeFont = auras.font, auras.font end
+		if auras.fontOutline ~= nil then data.countFontOutline, data.timeFontOutline = auras.fontOutline, auras.fontOutline end
+		if data.countFontsize ~= nil then data.countFontSize, data.countFontsize = data.countFontsize, nil end
+		if data.durationFontSize ~= nil then data.timeFontSize, data.durationFontSize = data.durationFontSize, nil end
+	end
+	auras.font, auras.fontOutline = nil, nil
+end
+
 function E:DBConversions()
 	E:DBConvertEnhanced()
 
@@ -2060,6 +2244,12 @@ function E:Initialize()
 
 	E.myspec = GetSpecialization()
 	E.myguid = UnitGUID('player')
+
+	if type(ElvDB) == 'table' and type(ElvDB.profiles) == 'table' then
+		for _, profile in next, ElvDB.profiles do
+			E:ConvertLegacyProfile(profile)
+		end
+	end
 
 	E.data = E.Libs.AceDB:New('ElvDB', E.DF, true)
 	E.data.RegisterCallback(E, 'OnProfileChanged', 'StaggeredUpdateAll')
