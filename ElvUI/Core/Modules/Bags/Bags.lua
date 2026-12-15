@@ -1597,7 +1597,7 @@ end
 function B:ConstructContainerHolder(f, bagID, isBank, name, index)
 	local bagNum = isBank and (bagID == BANK_CONTAINER and 0 or (bagID - bankOffset)) or (bagID - 1)
 	local holderName = bagID == BACKPACK_CONTAINER and 'ElvUIMainBagBackpack' or bagID == KEYRING_CONTAINER and 'ElvUIKeyRing' or B:ConstructContainerName(isBank, bagNum)
-	local inherit = isBank and 'BankItemButtonBagTemplate' or (bagID == BACKPACK_CONTAINER or bagID == KEYRING_CONTAINER) and 'ItemButtonTemplate' or 'BagSlotButtonTemplate'
+	local inherit = isBank and 'BankItemButtonBagTemplate' or 'ItemButtonTemplate'
 
 	local holder = CreateFrame('CheckButton', holderName, f.ContainerHolder, inherit)
 	f.ContainerHolderByBagID[bagID] = holder
