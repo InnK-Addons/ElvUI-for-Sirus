@@ -76,6 +76,7 @@ local function LoadSkin()
 
 			local icon = _G["Inspect" .. slot .. "IconTexture"]
 			if icon then
+				frame.equipmentIcon = icon
 				icon:SetTexCoords()
 				icon:SetInside()
 			end
@@ -86,46 +87,39 @@ local function LoadSkin()
 		end
 	end
 
-	local styleButton
-	do
-		local function awaitCache(button)
-			button.awaitingCache = nil
+	local waiting, refreshTicker
+	local function styleButton(button)
+		local unit = InspectFrame.unit
+		local slotName = strsub(button:GetName(), 8)
+		local slotID = button:GetID()
+		local link = not waiting and unit and GetInventoryItemLink(unit, slotID) or nil
+		button.lastLink = link
+		button.lastTexture = unit and GetInventoryItemTexture(unit, slotID)
+		S:UpdateEquipmentIcon(button, link)
+		S:UpdateBlackDiamondHighlight(button, link)
 
-			if InspectFrame.unit then
-				styleButton(button)
-			end
+		if link then
+			S:RetrySocketInfo(button, 20, 0.5, function()
+				return InspectFrame.unit and S:HandleSirusEquipmentSocketInfo(button, slotID, S.EquipmentSlotAnchors[slotName], slotName, InspectFrame.unit)
+			end)
+		else
+			S:ResetSocketRetry(button)
+			if button.sirusSocketInfo then button.sirusSocketInfo:Hide() end
 		end
 
-		styleButton = function(button)
-			local slotName = strsub(button:GetName(), 8)
-			if InspectFrame.unit then
-				button.lastLink = GetInventoryItemLink(InspectFrame.unit, button:GetID())
-
-				S:RetrySocketInfo(button, 20, 0.5, function()
-					return InspectFrame.unit and S:HandleSirusEquipmentSocketInfo(button, button:GetID(), S.EquipmentSlotAnchors[slotName], slotName, InspectFrame.unit)
-				end)
-			end
-
-			S:UpdateBlackDiamondHighlight(button, InspectFrame.unit and button.lastLink)
-
-			local quality, itemLevel, _
-			if button.hasItem and button.lastLink then
-				_, _, quality, itemLevel = GetItemInfo(button.lastLink)
-				if not quality and not button.awaitingCache then
-					button.awaitingCache = true
-					E:Delay(0.1, awaitCache, button)
-				end
-			end
-
-			if quality and quality > 1 then
-				button.backdrop:SetBackdropBorderColor(E:GetItemQualityColor(quality))
-			else
-				button.backdrop:SetBackdropBorderColor(unpack(E.media.bordercolor))
-			end
-
-			S:UpdateEquipmentGradient(button, slotName, quality)
-			UpdateItemLevel(button, quality, itemLevel)
+		local quality, itemLevel, _
+		if link then
+			_, _, quality, itemLevel = GetItemInfo(link)
 		end
+		button.awaitingCache = link and not quality and _G.GetItemInfoInstant(link) or nil
+		if quality and quality > 1 then
+			button.backdrop:SetBackdropBorderColor(E:GetItemQualityColor(quality))
+		else
+			button.backdrop:SetBackdropBorderColor(unpack(E.media.bordercolor))
+		end
+
+		S:UpdateEquipmentGradient(button, slotName, quality)
+		UpdateItemLevel(button, quality, itemLevel)
 	end
 
 	S.UpdateInspectEquipment = function()
@@ -141,35 +135,69 @@ local function LoadSkin()
 
 	local function RefreshChangedSlots()
 		local unit = InspectFrame.unit
-		if not unit or not InspectFrame:IsShown() then return end
+		if waiting or not unit or not InspectFrame:IsShown() then return end
 
 		for _, slot in ipairs(Slots) do
 			local button = _G["Inspect"..slot]
 			local slotID = button:GetID()
-			local texture = GetInventoryItemTexture(unit, slotID)
-
-			if GetInventoryItemLink(unit, slotID) ~= button.lastLink or (texture and texture ~= button.lastTexture) then
-				button.lastTexture = texture
+			if GetInventoryItemLink(unit, slotID) ~= button.lastLink or GetInventoryItemTexture(unit, slotID) ~= button.lastTexture then
 				InspectPaperDollItemSlotButton_Update(button)
 			end
 		end
 	end
 
-	local refreshTicker
-	local function WatchInspectData()
-		if refreshTicker then refreshTicker:Cancel() end
+	local events = CreateFrame("Frame")
+	local function FinishInspect(request)
+		if waiting ~= request or not InspectFrame.unit or request.guid ~= UnitGUID(InspectFrame.unit) then return end
+		waiting = nil
+		_G.InspectPaperDollFrame_UpdateButtons()
+	end
 
-		for _, slot in ipairs(Slots) do
-			local button = _G["Inspect"..slot]
-			button.lastTexture = nil
-			S:ResetSocketRetry(button)
+	events:SetScript("OnEvent", function(_, event, id, success)
+		if event == "INSPECT_TALENT_READY" then
+			local request = waiting
+			if request and request.guid == id then
+				RunNextFrame(function() FinishInspect(request) end)
+			end
+		elseif success and not waiting and InspectFrame.unit then
+			for _, slot in ipairs(Slots) do
+				local button = _G["Inspect"..slot]
+				if button.awaitingCache == id or (button.hasItem and not button.lastLink and GetInventoryItemLink(InspectFrame.unit, button:GetID())) then
+					InspectPaperDollItemSlotButton_Update(button)
+				end
+			end
 		end
+	end)
 
+	local function StopWatching()
+		waiting = nil
+		events:UnregisterAllEvents()
+		if refreshTicker then
+			refreshTicker:Cancel()
+			refreshTicker = nil
+		end
+		for _, slot in ipairs(Slots) do
+			S:ResetSocketRetry(_G["Inspect"..slot])
+		end
+	end
+
+	local function WatchInspectData()
+		StopWatching()
+		if not InspectFrame.unit or not InspectFrame:IsShown() then return end
+		local request = {guid = UnitGUID(InspectFrame.unit)}
+		waiting = request
+		events:RegisterEvent("INSPECT_TALENT_READY")
+		events:RegisterEvent("ITEM_DATA_LOAD_RESULT")
+		for _, slot in ipairs(Slots) do
+			styleButton(_G["Inspect"..slot])
+		end
+		C_Timer:After(2, function() FinishInspect(request) end)
 		refreshTicker = C_Timer:NewTicker(0.2, RefreshChangedSlots, 50)
 	end
 
 	hooksecurefunc("InspectFrame_UnitChanged", WatchInspectData)
 	InspectFrame:HookScript("OnShow", WatchInspectData)
+	InspectFrame:HookScript("OnHide", StopWatching)
 	hooksecurefunc("SetPaperDollBackground", function(model, unit)
 		if model == InspectModelFrame then
 			S:UpdateModelBackground(model, unit)

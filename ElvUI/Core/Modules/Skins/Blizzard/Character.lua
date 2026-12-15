@@ -3013,6 +3013,7 @@ local function LoadSkin()
 			slotFrame.DurabilityInfo = slotFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 		end
 
+		slotFrame.equipmentIcon = icon
 		icon:SetTexCoords()
 		icon:SetInside()
 
@@ -3040,12 +3041,19 @@ local function LoadSkin()
 		end
 	end
 
+	hooksecurefunc("PaperDollItemSlotButton_Update", function(button)
+		if button.equipmentIcon then
+			S:UpdateEquipmentIcon(button, GetInventoryItemID("player", button:GetID()))
+		end
+	end)
+
 	local function ColorItemBorder()
 		for _, slotName in ipairs(slots) do
 			local target = _G["Character"..slotName]
 			local slotId = slots[slotName]
 			local itemId = GetInventoryItemID("player", slotId)
 			local rarity = itemId and GetInventoryItemQuality("player", slotId)
+			S:UpdateEquipmentIcon(target, itemId)
 
 			if rarity then
 				target:SetBackdropBorderColor(E:GetItemQualityColor(rarity))
@@ -3180,10 +3188,10 @@ local function LoadSkin()
 	equipmentWatcher:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
 	equipmentWatcher:RegisterEvent("UNIT_INVENTORY_CHANGED")
 	equipmentWatcher:RegisterEvent("SOCKET_INFO_CLOSE")
-	equipmentWatcher:RegisterCustomEvent("GET_ITEM_INFO_RECEIVED")
+	equipmentWatcher:RegisterEvent("ITEM_DATA_LOAD_RESULT")
 	equipmentWatcher:RegisterEvent("UPDATE_INVENTORY_DURABILITY")
 	equipmentWatcher:SetScript("OnEvent", function(_, event, arg)
-		if (event == "UNIT_INVENTORY_CHANGED" and arg ~= "player") or (event == "GET_ITEM_INFO_RECEIVED" and not IsEquippedItem(arg)) or not CharacterFrame:IsShown() then return end
+		if (event == "UNIT_INVENTORY_CHANGED" and arg ~= "player") or not CharacterFrame:IsShown() or (event == "ITEM_DATA_LOAD_RESULT" and not IsEquippedItem(arg)) then return end
 		if event == "UPDATE_INVENTORY_DURABILITY" then
 			if not socketUpdateTimer then UpdateEquipmentInfo() end
 			return

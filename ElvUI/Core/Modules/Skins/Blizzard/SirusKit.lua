@@ -1141,6 +1141,15 @@ local function ScanSocketInfo(unit, inventorySlot, slotName, showGems, showEncha
 	return { empty = empty, enchant = enchantText, icon = icon }
 end
 
+function S:UpdateEquipmentIcon(button, item)
+	local icon = button.equipmentIcon
+	if not icon then return end
+	local texture = item and select(5, GetItemInfoInstant(item))
+	if not texture and item then texture = select(10, GetItemInfo(item)) end
+	if not texture and button.hasItem then texture = button.backgroundTextureName end
+	if texture and icon:GetTexture() ~= texture then icon:SetTexture(texture) end
+end
+
 function S:HandleSirusEquipmentSocketInfo(slotFrame, inventorySlot, anchor, slotName, unit)
 	if not slotFrame or not inventorySlot then return end
 	unit = unit or "player"
