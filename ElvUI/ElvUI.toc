@@ -7,5 +7,6 @@
 ## OptionalDeps: SharedMedia, Tukui, Masque, BigWigs
 ## RequiredDeps: ElvUI_Libraries
 ## Interface: 30300
+## X-InnK: 1
 
 Core\Load.xml

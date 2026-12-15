@@ -181,6 +181,7 @@ end
 
 local SIRUS_DEVELOPERS = {
 	'Accidev',
+	'NastyaLove',
 	'Рэйнбоу',
 	'liwalsh'
 }
