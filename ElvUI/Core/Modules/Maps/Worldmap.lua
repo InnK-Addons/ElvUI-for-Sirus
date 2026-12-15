@@ -23,51 +23,52 @@ local INVERTED_POINTS = {
 	['BOTTOM'] = 'TOP'
 }
 
-local function BlobFrameHide()
-	if M.blobDetached then
-		M.blobWasVisible = nil
+local translationsPending
+local function RefreshBlobTranslations()
+	translationsPending = nil
+	local blob = _G.WorldMapBlobFrame
+	if not blob.xRatio or not blob:IsVisible() or blob:GetParent() ~= _G.WorldMapFrame then return end
+
+	local x, y = blob:GetCenter()
+	if not x then return end
+	local width, height = blob:GetSize()
+	local scale = blob:GetEffectiveScale()
+	if blob.xRatio ~= width * scale or blob.yRatio ~= height * scale or blob.xOffset ~= x / width - 0.5 or blob.yOffset ~= y / height + 0.5 then
+		_G.WorldMapBlobFrame_CalculateHitTranslations()
 	end
 end
 
-local function BlobFrameShow()
-	if M.blobDetached then
-		M.blobWasVisible = true
-	end
+local function ScheduleBlobTranslations()
+	if translationsPending then return end
+	translationsPending = true
+	RunNextFrame(RefreshBlobTranslations)
 end
 
 function M:PLAYER_REGEN_ENABLED()
-	M.blobDetached = nil
+	local blob = _G.WorldMapBlobFrame
+	if blob:GetParent() ~= E.HiddenFrame or InCombatLockdown() then return end
 
-	_G.WorldMapBlobFrame:SetParent(WorldMapFrame)
-	_G.WorldMapBlobFrame:ClearAllPoints()
-	_G.WorldMapBlobFrame:SetPoint('TOPLEFT', _G.WorldMapDetailFrame)
-	_G.WorldMapBlobFrame:SetScale(WORLDMAP_SETTINGS.size == _G.WORLDMAP_WINDOWED_SIZE and _G.WORLDMAP_WINDOWED_SIZE or _G.WORLDMAP_QUESTLIST_SIZE)
-	_G.WorldMapBlobFrame.xRatio = nil
-	_G.WorldMapBlobFrame:OffsetFrameLevel(1, _G.WorldMapDetailFrame)
-	_G.WorldMapBlobFrame:OffsetFrameLevel(1, _G.WorldMapDetailFrame)	-- called twice to set frame level above the default limit (256)
+	blob:SetParent(_G.WorldMapFrame)
+	blob:ClearAllPoints()
+	blob:SetPoint('TOPLEFT', _G.WorldMapDetailFrame)
+	blob:SetScale(WORLDMAP_SETTINGS.size == _G.WORLDMAP_WINDOWED_SIZE and _G.WORLDMAP_WINDOWED_SIZE or _G.WORLDMAP_QUESTLIST_SIZE)
+	blob:OffsetFrameLevel(1, _G.WorldMapDetailFrame)
+	blob:OffsetFrameLevel(1, _G.WorldMapDetailFrame)
 
-	if M.blobWasVisible then
-		_G.WorldMapBlobFrame:Show()
-	end
-
-	if WORLDMAP_SETTINGS.selectedQuest then
-		_G.WorldMapBlobFrame:DrawQuestBlob(WORLDMAP_SETTINGS.selectedQuest.questId, false)
-	end
-
-	if M.blobWasVisible and WORLDMAP_SETTINGS.selectedQuest and not WORLDMAP_SETTINGS.selectedQuest.completed then
-		_G.WorldMapBlobFrame:DrawQuestBlob(WORLDMAP_SETTINGS.selectedQuest.questId, true)
+	local quest = WORLDMAP_SETTINGS.selectedQuest
+	if quest and blob:IsVisible() then
+		blob:DrawQuestBlob(quest.questId, false)
+		if not quest.completed then blob:DrawQuestBlob(quest.questId, true) end
 	end
 end
 
 function M:PLAYER_REGEN_DISABLED()
-	M.blobWasVisible = _G.WorldMapFrame:IsShown() and _G.WorldMapBlobFrame:IsShown()
+	local blob = _G.WorldMapBlobFrame
+	if blob:GetParent() ~= _G.WorldMapFrame or InCombatLockdown() then return end
 
-	_G.WorldMapBlobFrame:SetParent(E.HiddenFrame)
-	_G.WorldMapBlobFrame:ClearAllPoints()
-	_G.WorldMapBlobFrame:SetPoint('TOP', UIParent, 'BOTTOM')
-	_G.WorldMapBlobFrame:Hide()
-
-	M.blobDetached = true
+	blob:SetParent(E.HiddenFrame)
+	blob:ClearAllPoints()
+	blob:SetPoint('TOP', _G.UIParent, 'BOTTOM')
 end
 
 function M:UpdateCoords(elapsed)
@@ -228,9 +229,8 @@ function M:Initialize()
 	if E.global.general.smallerWorldMap or (E.private.skins.blizzard.enable and E.private.skins.blizzard.worldmap) then
 		M:RegisterEvent('PLAYER_REGEN_ENABLED')
 		M:RegisterEvent('PLAYER_REGEN_DISABLED')
-
-		hooksecurefunc(_G.WorldMapBlobFrame, 'Show', BlobFrameShow)
-		hooksecurefunc(_G.WorldMapBlobFrame, 'Hide', BlobFrameHide)
+		_G.WorldMapBlobFrame:HookScript('OnShow', ScheduleBlobTranslations)
+		hooksecurefunc(_G.WorldMapFrame, 'SetScale', ScheduleBlobTranslations)
 	end
 
 	E:LockMethod(_G.WorldMapFrame, 'EnableMouse', false)

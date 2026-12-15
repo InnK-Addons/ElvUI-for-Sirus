@@ -9,7 +9,7 @@ local floor, max, min, abs = math.floor, math.max, math.min, math.abs
 local format = string.format
 local WIDTH, PAD, ROW = 280, 10, 19
 local INNER = WIDTH - 2 * PAD
-local panel, hidden, timerID, preview, questsOpen, collapsed
+local panel, hidden, trackerAnchor, timerID, preview, questsOpen, collapsed
 
 local function Clock(seconds)
 	seconds = floor(abs(seconds))
@@ -309,10 +309,14 @@ local function Button(parent, width, text, callback)
 end
 
 local function CreatePanel()
+	trackerAnchor = CreateFrame('Frame', 'ElvUI_MythicPlusAnchor', E.UIParent)
+	trackerAnchor:SetPoint('TOPRIGHT')
+	trackerAnchor:SetSize(WIDTH, 1)
+
 	panel = CreateFrame('Frame', 'ElvUI_MythicPlus', E.UIParent)
 	panel:Hide()
 	panel:SetSize(WIDTH, 173 + 4 * ROW)
-	panel:SetPoint('TOPRIGHT', _G.ObjectiveTrackerFrame, 'TOPRIGHT')
+	panel:SetPoint('TOPRIGHT', trackerAnchor, 'TOPRIGHT')
 	panel:SetFrameStrata('MEDIUM')
 	panel:SetClampedToScreen(true)
 	panel:SetClampRectInsets(0, 0, 0, -16)
@@ -398,7 +402,8 @@ local function SetTrackerHidden(tracker, hide)
 	end
 end
 
-local function PlacePanel(tracker)
+local function PlacePanel()
+	local tracker = trackerAnchor
 	local mover = panel.mover
 	local scale = tracker:GetEffectiveScale() / mover:GetEffectiveScale()
 	local overlaps = questsOpen and mover:GetRight() and tracker:GetRight()
@@ -416,38 +421,118 @@ local function PlacePanel(tracker)
 	end
 end
 
-local detached
+local collapseButton, visualCollapse, adjusted, layoutPending
+local function UpdateCollapseButton(tracker, fold)
+	local header = tracker.Header
+	header:SetCollapsed(fold)
+	collapseButton:Hide()
+	if visualCollapse == nil or not tracker:IsVisible() then return end
+
+	local button = header.MinimizeButton
+	local x, y = button:GetCenter()
+	if not x then return end
+	local scale = button:GetEffectiveScale() / collapseButton:GetEffectiveScale()
+	collapseButton:SetFrameStrata(button:GetFrameStrata())
+	collapseButton:SetFrameLevel(button:GetFrameLevel() + 1)
+	collapseButton:SetSize(button:GetWidth() * scale, button:GetHeight() * scale)
+	collapseButton:SetPoint('CENTER', _G.UIParent, 'BOTTOMLEFT', x * scale, y * scale)
+	collapseButton:Show()
+end
+
+local function LayoutTracker(tracker)
+	local scenario = _G.ScenarioObjectiveTracker
+	local skipScenario = timerID and questsOpen and scenario and tracker:HasModule(scenario) and scenario:GetContentsHeight() > 0
+	local native = not not tracker:IsCollapsed()
+	if visualCollapse == native then visualCollapse = nil end
+	if not adjusted and visualCollapse == nil and not skipScenario then return end
+
+	local fold = native
+	if visualCollapse ~= nil then fold = visualCollapse end
+	local scroll, last, previous, height = tracker.ScrollFrame, nil, nil, 0
+	for _, module in ipairs(tracker.modules) do
+		local size = module:GetContentsHeight()
+		if size > 0 then
+			local show = not fold and not (skipScenario and module == scenario)
+			if show then
+				if previous and previous == scenario then
+					if skipScenario then
+						module:SetPoint('TOP', 0, 0)
+					else
+						module:SetPoint('TOP', scenario, 'BOTTOM', 0, -tracker.moduleSpacing)
+					end
+				end
+				if not module:IsShown() then
+					module:UpdateHeight()
+					module:Show()
+				end
+				if last then height = height + tracker.moduleSpacing end
+				last, height = module, height + size
+			elseif module:IsShown() then
+				module:Hide()
+			end
+			previous = module
+		end
+	end
+	scroll.ScrollChild:SetHeight(height)
+	scroll:UpdateScrollChildRect()
+	if last then
+		tracker.NineSlice:SetPoint('BOTTOM', height > scroll:GetHeight() and tracker or last, 'BOTTOM', 0, -tracker.bottomModulePadding - 6)
+	else
+		tracker.NineSlice:SetPoint('BOTTOM', tracker.Header, 'BOTTOM', 0, 1)
+	end
+	UpdateCollapseButton(tracker, fold)
+	adjusted = visualCollapse ~= nil or skipScenario
+end
+
+local function RefreshLayout()
+	layoutPending = nil
+	local tracker = _G.ObjectiveTrackerFrame
+	if not (InCombatLockdown() and tracker:IsProtected()) then
+		LayoutTracker(tracker)
+	else
+		panel:RegisterEvent('PLAYER_REGEN_ENABLED')
+	end
+
+	if not (timerID or preview or panel.mover:IsShown()) then
+		if panel:IsShown() then PlacePanel() end
+		return
+	end
+	local x, y = tracker:GetRight(), tracker:GetTop()
+	if not x or not y then return end
+	local scale = tracker:GetEffectiveScale() / trackerAnchor:GetEffectiveScale()
+	trackerAnchor:SetSize(tracker:GetWidth() * scale, tracker:GetHeight() * scale)
+	trackerAnchor:SetPoint('TOPRIGHT', _G.UIParent, 'BOTTOMLEFT', x * scale, y * scale)
+	PlacePanel()
+end
+
+local function ScheduleLayout()
+	if layoutPending or not (timerID or preview or adjusted or panel.mover:IsShown()) then return end
+	layoutPending = true
+	RunNextFrame(RefreshLayout)
+end
+
 local function UpdateVisibility()
-	local tracker, scenario = _G.ObjectiveTrackerFrame, _G.ScenarioObjectiveTracker
+	local tracker = _G.ObjectiveTrackerFrame
 	local active = not not (timerID or preview)
 	if active and restoreCollapsed == nil then
-		restoreCollapsed = not not (tracker:IsCollapsed() or (timerID and tracker.collapseType and GetCVarBitfield('objectiveTrackerCollapsedState', tracker.collapseType)))
+		restoreCollapsed = not not (visualCollapse or tracker:IsCollapsed() or (timerID and tracker.collapseType and GetCVarBitfield('objectiveTrackerCollapsedState', tracker.collapseType)))
 	end
 
 	if InCombatLockdown() and tracker:IsProtected() then
 		panel:RegisterEvent('PLAYER_REGEN_ENABLED')
 	else
 		SetTrackerHidden(tracker, active and not questsOpen)
-		if timerID and scenario and tracker:HasModule(scenario) then
-			tracker:RemoveModule(scenario)
-			scenario:Hide()
-			detached = true
-		elseif not timerID and detached then
-			detached = nil
-			tracker:AddModule(scenario)
-			scenario:MarkDirty()
-		end
 		if not active then
-			if restoreCollapsed and not tracker:IsCollapsed() then tracker:SetCollapsed(true) end
+			if restoreCollapsed ~= nil then visualCollapse = restoreCollapsed or nil end
 			restoreCollapsed = nil
-		elseif questsOpen and tracker:IsCollapsed() then
-			tracker:SetCollapsed(false)
+		elseif questsOpen then
+			visualCollapse = false
 		end
 	end
 	panel.quests.text:SetText(questsOpen and L['Hide Quests'] or L['Show Quests'])
 	panel.close:SetShown(not not preview)
 	panel.collapse:SetPoint('BOTTOMRIGHT', preview and -PAD - 64 or -PAD, -13)
-	PlacePanel(tracker)
+	RefreshLayout()
 	panel:SetShown(active and not collapsed)
 	panel.expand:SetShown(active and collapsed)
 end
@@ -600,6 +685,8 @@ local function OnEvent(self, event, arg, subevent, _, _, _, destGUID, destName)
 		UpdateVisibility()
 	elseif event == 'PLAYER_REGEN_DISABLED' then
 		if preview then Stop() end
+	elseif event == 'DISPLAY_SIZE_CHANGED' or event == 'UI_SCALE_CHANGED' then
+		ScheduleLayout()
 	elseif event == 'CHALLENGE_MODE_COMPLETED' or event == 'CHALLENGE_MODE_CANCEL' or event == 'CHALLENGE_MODE_RESET' then
 		resetForces, resetDeaths = true, true
 		Stop()
@@ -621,10 +708,24 @@ function BL:InitializeMythicPlus()
 	hidden:SetAllPoints()
 	CreatePanel()
 	panel:SetScript('OnEvent', OnEvent)
+	local tracker = _G.ObjectiveTrackerFrame
+	collapseButton = CreateFrame('Button', nil, E.UIParent)
+	collapseButton:Hide()
+	collapseButton:SetScript('OnClick', function()
+		visualCollapse = nil
+		RefreshLayout()
+	end)
+	tracker:HookScript('OnHide', function() collapseButton:Hide() end)
+	tracker:HookScript('OnShow', ScheduleLayout)
+	tracker:HookScript('OnSizeChanged', ScheduleLayout)
+	hooksecurefunc(tracker, 'Show', ScheduleLayout)
+	hooksecurefunc(tracker, 'SetPoint', ScheduleLayout)
+	hooksecurefunc(tracker, 'SetScale', ScheduleLayout)
 	panel.mover:HookScript('OnShow', function()
 		if questsOpen then BL:ToggleMythicPlusQuests() end
+		ScheduleLayout()
 	end)
-	for _, event in ipairs({ 'PLAYER_ENTERING_WORLD', 'ZONE_CHANGED_NEW_AREA', 'PLAYER_REGEN_DISABLED' }) do
+	for _, event in ipairs({ 'PLAYER_ENTERING_WORLD', 'ZONE_CHANGED_NEW_AREA', 'PLAYER_REGEN_DISABLED', 'DISPLAY_SIZE_CHANGED', 'UI_SCALE_CHANGED' }) do
 		panel:RegisterEvent(event)
 	end
 	for _, event in ipairs({
