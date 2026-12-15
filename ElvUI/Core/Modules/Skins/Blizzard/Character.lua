@@ -2441,7 +2441,7 @@ function SetSwap:BuildIndex()
 	self.byItem, self.groups = {}, {}
 	for _, set in pairs(_G.EJ_ITEMSET_DATA or {}) do
 		if set[5] == classID then
-			local key = set[1].."|"..set[3]
+			local key = set[3]
 			self.groups[key] = self.groups[key] or {}
 			tinsert(self.groups[key], set)
 			for _, itemID in ipairs(set[8]) do
@@ -2483,14 +2483,22 @@ function SetSwap:Refresh()
 				self.anySpec[s] = true
 			end
 		end
-		local active = overlay.avail and (not spec or overlay.avail[spec])
+		local isSet = overlay.itemID and self.byItem[overlay.itemID] ~= nil
+		local active
+		if spec then
+			active = overlay.avail and overlay.avail[spec]
+		else
+			active = isSet
+		end
 		overlay:SetAttribute("type", active and "spell" or nil)
-		if active then
+		if not active then
+			overlay:SetBackdropBorderColor(0.4, 0.4, 0.4)
+		elseif overlay.avail then
 			overlay:SetBackdropBorderColor(0.1, 0.9, 0.3)
 		else
-			overlay:SetBackdropBorderColor(0.4, 0.4, 0.4)
+			overlay:SetBackdropBorderColor(1, 0.8, 0.1)
 		end
-		overlay:SetShown(self.mode and overlay.avail ~= nil)
+		overlay:SetShown(self.mode and isSet)
 	end
 	self.button:SetChecked(self.mode)
 end
@@ -2574,18 +2582,18 @@ function SetSwap.OverlayOnEnter(overlay)
 	end
 	GameTooltip:SetOwner(overlay, "ANCHOR_RIGHT")
 	GameTooltip:SetInventoryItem("player", overlay.slotID)
+	local spec = E.private.character.itemSetSwapSpec
 	if overlay.avail then
-		local spec = E.private.character.itemSetSwapSpec
 		local names = {}
 		for s in pairs(overlay.avail) do
 			names[#names + 1] = SetSwap.SpecName(s)
 		end
 		GameTooltip:AddLine(format(L["Can be swapped to: %s"], table.concat(names, ", ")), 0.1, 0.9, 0.3)
-		if spec and not overlay.avail[spec] then
-			GameTooltip:AddLine(format(L["Does not swap to %s"], SetSwap.SpecName(spec)), 0.6, 0.6, 0.6)
-		else
-			GameTooltip:AddLine(format(L["Click: swap (%s)"], SetSwap.SpecName(spec)), 0.1, 0.9, 0.3)
-		end
+	end
+	if overlay:GetAttribute("type") then
+		GameTooltip:AddLine(format(L["Click: swap (%s)"], SetSwap.SpecName(spec)), 0.1, 0.9, 0.3)
+	elseif spec then
+		GameTooltip:AddLine(format(L["Does not swap to %s"], SetSwap.SpecName(spec)), 0.6, 0.6, 0.6)
 	end
 	GameTooltip:Show()
 end
