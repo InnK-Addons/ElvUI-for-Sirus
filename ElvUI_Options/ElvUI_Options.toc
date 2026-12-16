@@ -3,8 +3,7 @@
 ## Author: Elv, Simpy - Backported by Bunny67, Loaal, Apollyonn, Crum, Accidev, Рэйнбоу
 ## Version: 9.09.39
 ## Interface: 30300
-## RequiredDeps: ElvUI
-## OptionalDeps: !InnK-Libs
+## RequiredDeps: ElvUI, !InnK-Libs
 ## LoadOnDemand: 1
 
 Libraries\Load_Libraries.xml

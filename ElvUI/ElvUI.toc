@@ -5,7 +5,7 @@
 ## SavedVariables: ElvDB, ElvPrivateDB
 ## SavedVariablesPerCharacter: ElvCharacterDB
 ## OptionalDeps: SharedMedia, Tukui, Masque, BigWigs
-## RequiredDeps: ElvUI_Libraries
+## RequiredDeps: ElvUI_Libraries, !InnK-Libs
 ## Interface: 30300
 ## X-InnK: 1
 

@@ -5,7 +5,7 @@
 
 local Search = LibStub("CustomSearch-1.0")
 local Unfit = LibStub("Unfit-1.0")
-local Lib = LibStub:NewLibrary("LibItemSearch-1.2-ElvUI", 17)
+local Lib = LibStub:NewLibrary("LibItemSearch-1.2-ElvUI", 18)
 if Lib then
 	Lib.Scanner = LibItemSearchTooltipScanner or CreateFrame("GameTooltip", "LibItemSearchTooltipScanner", UIParent, "GameTooltipTemplate")
 	Lib.Filters = {}
@@ -102,7 +102,7 @@ Lib.Filters.name = {
 
 	match = function(self, item, _, search)
 		local name = item:match("%[(.-)%]")
-		return Search:Find(search, name)
+		return name and Search:Clean(name):find(search, 1, true) ~= nil
 	end
 }
 
