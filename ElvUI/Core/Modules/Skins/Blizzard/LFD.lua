@@ -1519,6 +1519,9 @@ local function LoadSkin()
 			if entryCreation.CategoryDropdown then
 				S:HandleDropDownBox(entryCreation.CategoryDropdown)
 			end
+			if entryCreation.LootMethodDropdown then
+				S:HandleDropDownBox(entryCreation.LootMethodDropdown)
+			end
 
 			if entryCreation.ItemLevel then
 				if entryCreation.ItemLevel.CheckButton then
