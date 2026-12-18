@@ -121,6 +121,13 @@ local function LoadSkin()
 	MerchantGuildBankRepairButtonIcon:SetTexCoord(0.61, 0.82, 0.1, 0.52)
 	MerchantGuildBankRepairButtonIcon:SetInside()
 
+	local sellJunk = _G.MerchantSellAllJunkButton
+	if sellJunk then
+		sellJunk:StyleButton()
+		sellJunk:SetTemplate()
+		if sellJunk.Icon then sellJunk.Icon:SetInside() end
+	end
+
 	MerchantBuyBackItem:StripTextures(true)
 	MerchantBuyBackItem:CreateBackdrop("Transparent")
 	MerchantBuyBackItem.backdrop:Point("TOPLEFT", -6, 6)

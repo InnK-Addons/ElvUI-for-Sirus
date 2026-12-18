@@ -16,8 +16,10 @@ local band = bit.band
 
 local CreateFrame = CreateFrame
 local CursorHasItem = CursorHasItem
+local GetContainerItemGUID = _G.GetContainerItemGUID
 local GetContainerItemID = GetContainerItemID
 local GetItemFamily = GetItemFamily
+local IsItemLockedByGUID = _G.IsItemLockedByGUID
 local IsModifiedClick = IsModifiedClick
 local IsReagentItem = IsReagentItem
 local SpellIsTargeting = SpellIsTargeting
@@ -46,6 +48,7 @@ local SetItemButtonTexture = SetItemButtonTexture
 local SetItemButtonTextureVertexColor = SetItemButtonTextureVertexColor
 local ToggleFrame = ToggleFrame
 local UnitAffectingCombat = UnitAffectingCombat
+local UnitGUID = UnitGUID
 
 local BreakUpLargeNumbers = BreakUpLargeNumbers
 
@@ -1429,6 +1432,12 @@ function B:IsFortuneCookie(info)
 	return (info.itemID >= FORTUNE_COOKIE_FIRST_ID and info.itemID <= FORTUNE_COOKIE_LAST_ID) or info.name == L["Fortune Cookie Prediction"]
 end
 
+local function IsVendorGray(info)
+	return info.itemID and not B.ExcludeGrays[info.itemID] and info.quality == 0
+		and info.itemClassID and info.itemClassID ~= 12 and not info.hasNoValue
+		and info.itemPrice and info.itemPrice > 0
+end
+
 function B:GetGrays(vendor, delete)
 	local value, cookies = 0, 0
 	local deleteCookies = B.db.vendorGrays.deleteFortuneCookie
@@ -1438,7 +1447,7 @@ function B:GetGrays(vendor, delete)
 			for slotID = 1, B:GetContainerNumSlots(bagID) do
 				local info = B:GetContainerItemInfo(bagID, slotID)
 				local itemLink = info.hyperlink
-				if itemLink and not B.ExcludeGrays[info.itemID] then
+				if itemLink then
 					local stackCount = info.stackCount or 1
 
 					if deleteCookies and B:IsFortuneCookie(info) then
@@ -1447,12 +1456,13 @@ function B:GetGrays(vendor, delete)
 						if delete then
 							tinsert(B.SellFrame.Info.itemList, {bagID, slotID, itemLink, stackCount, 0})
 						end
-					elseif not info.hasNoValue and info.quality == 0 and info.itemClassID ~= 12 then
-						local stackPrice = (info.itemPrice or 0) * stackCount
+					elseif IsVendorGray(info) then
+						local stackPrice = info.itemPrice * stackCount
 
 						if vendor then
-							tinsert(B.SellFrame.Info.itemList, {bagID, slotID, itemLink, stackCount, stackPrice})
-						elseif stackPrice > 0 then
+							local guid = not delete and GetContainerItemGUID and GetContainerItemGUID(bagID, slotID)
+							tinsert(B.SellFrame.Info.itemList, {bagID, slotID, itemLink, stackCount, stackPrice, guid})
+						else
 							value = value + stackPrice
 						end
 					end
@@ -1468,11 +1478,78 @@ function B:GetGraysValue()
 	return B:GetGrays()
 end
 
+local function HasVendorGraysButton()
+	local button = B.BagFrame and B.BagFrame.vendorGraysButton
+	if button and button:IsShown() then return true end
+
+	local addon = E.Libs.AceAddon:GetAddon('AdiBags', true)
+	local backpack = addon and addon:IsEnabled() and addon:GetModule('Backpack', true)
+	local frame = backpack and backpack:IsEnabled() and backpack.frame
+	return frame and frame.vendorGraysButton and frame.vendorGraysButton:IsShown()
+end
+
+local function BlockConcurrentSale()
+	local button = _G.MerchantSellAllJunkButton
+	if button and (B.vendorTimer or B.SellFrame:IsShown()) then
+		button:Disable()
+	end
+end
+
+local function RefreshJunkButton()
+	local button = _G.MerchantSellAllJunkButton
+	if button and button:IsShown() and _G.MerchantFrame:IsShown() then
+		_G.MerchantFrame.updateJunkItems = true
+	end
+end
+
+local function SetupJunkButton()
+	local button = _G.MerchantSellAllJunkButton
+	if not button then return end
+
+	hooksecurefunc(button, 'SetShown', function(self, shown)
+		if shown and HasVendorGraysButton() then self:Hide() end
+	end)
+	hooksecurefunc(button, 'SetEnabled', BlockConcurrentSale)
+	B:RegisterMessage('AdiBags_BagFrameCreated', function()
+		if button:IsVisible() and HasVendorGraysButton() then
+			button:Hide()
+			_G.MerchantFrame_UpdateRepairButtons()
+		end
+	end)
+end
+
+local function CancelVendorTimer()
+	if B.vendorTimer then
+		B:CancelTimer(B.vendorTimer)
+		B.vendorTimer = nil
+	end
+end
+
+local function IsCurrentMerchant(merchant)
+	local frame = _G.MerchantFrame
+	return merchant and frame and frame:IsShown() and frame.selectedTab ~= 2 and UnitGUID('npc') == merchant
+end
+
+function B:ScheduleVendorGrays()
+	if B.vendorTimer or B.SellFrame:IsShown() then return end
+
+	local merchant = UnitGUID('npc')
+	B.vendorTimer = B:ScheduleTimer(function()
+		B.vendorTimer = nil
+		if IsCurrentMerchant(merchant) and B.db.vendorGrays.enable then
+			B:VendorGrays()
+		end
+		if not B.SellFrame:IsShown() then RefreshJunkButton() end
+	end, 0.5)
+	BlockConcurrentSale()
+end
+
 function B:VendorGrays(delete)
 	if B.SellFrame:IsShown() then return end
 
-	if not delete and (not _G.MerchantFrame or not _G.MerchantFrame:IsShown()) then
-		E:Print(L["You must be at a vendor."])
+	local merchant = not delete and UnitGUID('npc')
+	if not delete and not IsCurrentMerchant(merchant) then
+		if not _G.MerchantFrame or not _G.MerchantFrame:IsShown() then E:Print(L["You must be at a vendor."]) end
 		return
 	end
 
@@ -1485,7 +1562,8 @@ function B:VendorGrays(delete)
 	-- Resetting stuff
 	B.SellFrame.Info.delete = delete or false
 	B.SellFrame.Info.ProgressTimer = 0
-	B.SellFrame.Info.SellInterval = 0.2
+	B.SellFrame.Info.SellInterval = B.db.vendorGrays.interval
+	B.SellFrame.Info.merchant = merchant
 	B.SellFrame.Info.ProgressMax = numItems
 	B.SellFrame.Info.goldGained = 0
 	B.SellFrame.Info.itemsSold = 0
@@ -1495,7 +1573,9 @@ function B:VendorGrays(delete)
 	B.SellFrame.statusbar.ValueText:SetText('0 / '..B.SellFrame.Info.ProgressMax)
 
 	if not delete then -- Time to sell
+		CancelVendorTimer()
 		B.SellFrame:Show()
+		BlockConcurrentSale()
 	end
 end
 
@@ -2941,10 +3021,13 @@ function B:PostBagMove()
 end
 
 function B:MERCHANT_CLOSED()
+	CancelVendorTimer()
 	B.SellFrame:Hide()
+	RefreshJunkButton()
 
 	wipe(B.SellFrame.Info.itemList)
 
+	B.SellFrame.Info.merchant = nil
 	B.SellFrame.Info.delete = false
 	B.SellFrame.Info.ProgressTimer = 0
 	B.SellFrame.Info.SellInterval = B.db.vendorGrays.interval
@@ -2954,36 +3037,49 @@ function B:MERCHANT_CLOSED()
 end
 
 function B:ProgressQuickVendor()
-	local item = B.SellFrame.Info.itemList[1]
-	if not item then return nil, true end -- No more to sell
+	local item = tremove(B.SellFrame.Info.itemList, 1)
+	if not item then return end
 
-	local bagID, slotID, itemLink, stackCount, stackPrice = unpack(item)
-	if B.db.vendorGrays.details and itemLink then
-		E:Print(format('%s|cFF00DDDDx%d|r %s', itemLink, stackCount, E:FormatMoney(stackPrice, B.db.moneyFormat, not B.db.moneyCoins)))
-	end
+	local bagID, slotID, itemLink, stackCount, stackPrice, guid = unpack(item)
+	local info = B:GetContainerItemInfo(bagID, slotID)
+	if info.isLocked or info.hyperlink ~= itemLink or info.stackCount ~= stackCount or not IsVendorGray(info)
+		or info.itemPrice * stackCount ~= stackPrice
+		or (GetContainerItemGUID and (not guid or GetContainerItemGUID(bagID, slotID) ~= guid))
+		or (guid and IsItemLockedByGUID and IsItemLockedByGUID(guid)) then return end
 
 	UseContainerItem(bagID, slotID)
-	tremove(B.SellFrame.Info.itemList, 1)
+	if B.db.vendorGrays.details then
+		E:Print(format('%s|cFF00DDDDx%d|r %s', itemLink, stackCount, E:FormatMoney(stackPrice, B.db.moneyFormat, not B.db.moneyCoins)))
+	end
 
 	return stackPrice
 end
 
 function B:VendorGrays_OnUpdate(elapsed)
-	B.SellFrame.Info.ProgressTimer = B.SellFrame.Info.ProgressTimer - elapsed
-	if B.SellFrame.Info.ProgressTimer > 0 then return end
-	B.SellFrame.Info.ProgressTimer = B.SellFrame.Info.SellInterval
+	local sale = B.SellFrame.Info
+	sale.ProgressTimer = sale.ProgressTimer - elapsed
+	if sale.ProgressTimer > 0 then return end
+	if not IsCurrentMerchant(sale.merchant) then
+		B:MERCHANT_CLOSED()
+		return
+	end
+	sale.ProgressTimer = sale.SellInterval
 
-	local goldGained, lastItem = B:ProgressQuickVendor()
+	local goldGained = B:ProgressQuickVendor()
 	if goldGained then
-		B.SellFrame.Info.goldGained = B.SellFrame.Info.goldGained + goldGained
-		B.SellFrame.Info.itemsSold = B.SellFrame.Info.itemsSold + 1
-		B.SellFrame.statusbar:SetValue(B.SellFrame.Info.itemsSold)
-		B.SellFrame.statusbar.ValueText:SetText(B.SellFrame.Info.itemsSold..' / '..B.SellFrame.Info.ProgressMax)
-	elseif lastItem then
-		B.SellFrame:Hide()
+		sale.goldGained = sale.goldGained + goldGained
+		sale.itemsSold = sale.itemsSold + 1
+	end
 
-		if B.SellFrame.Info.goldGained > 0 then
-			E:Print((L["Vendored gray items for: %s"]):format(E:FormatMoney(B.SellFrame.Info.goldGained, B.db.moneyFormat, not B.db.moneyCoins)))
+	local processed = sale.ProgressMax - #sale.itemList
+	B.SellFrame.statusbar:SetValue(processed)
+	B.SellFrame.statusbar.ValueText:SetText(processed..' / '..sale.ProgressMax)
+	if #sale.itemList == 0 then
+		B.SellFrame:Hide()
+		RefreshJunkButton()
+
+		if sale.goldGained > 0 then
+			E:Print((L["Vendored gray items for: %s"]):format(E:FormatMoney(sale.goldGained, B.db.moneyFormat, not B.db.moneyCoins)))
 		end
 	end
 end
@@ -3163,6 +3259,7 @@ function B:Initialize()
 
 	--Creating vendor grays frame
 	B:CreateSellFrame()
+	SetupJunkButton()
 	B:RegisterEvent('MERCHANT_CLOSED')
 
 	B.BagFrames = {}

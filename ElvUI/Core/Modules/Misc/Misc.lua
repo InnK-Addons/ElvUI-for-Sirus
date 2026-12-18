@@ -202,7 +202,7 @@ function M:MERCHANT_CLOSED()
 end
 
 function M:MERCHANT_SHOW()
-	if E.db.bags.vendorGrays.enable then E:Delay(0.5, B.VendorGrays, B) end
+	if E.db.bags.vendorGrays.enable then B:ScheduleVendorGrays() end
 
 	if E.db.general.autoRepair == 'NONE' or IsShiftKeyDown() or not CanMerchantRepair() then return end
 
