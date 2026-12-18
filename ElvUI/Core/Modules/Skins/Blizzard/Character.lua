@@ -2965,6 +2965,24 @@ local function LoadSkin()
 			CharacterCustomizationButton.DisabledTexture:SetInside()
 			CharacterCustomizationButton.DisabledTexture:SetTexCoords()
 		end
+
+		local calendar = _G.CharacterAdventCalendarButton
+		if calendar then
+			local function PositionCalendarButton()
+				calendar:ClearAllPoints()
+				if CharacterCustomizationButton:IsShown() then
+					calendar:SetPoint("TOPLEFT", CharacterCustomizationButton, "TOPRIGHT", 6, 0)
+				else
+					calendar:SetPoint("TOPLEFT", CharacterCustomizationButton, "TOPLEFT")
+				end
+			end
+
+			calendar:Size(28)
+			if calendar.UpdateState then
+				hooksecurefunc(calendar, "UpdateState", PositionCalendarButton)
+			end
+			PositionCalendarButton()
+		end
 	end
 
 	_G["GearManagerToggleButton"]:Size(26, 32)
