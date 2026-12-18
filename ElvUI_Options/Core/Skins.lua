@@ -8,6 +8,7 @@ local format = format
 
 local toggles = {
 	achievement = L["ACHIEVEMENTS"],
+	adventCalendar = _G.AdventCalendarFrame and _G.ADVENT_CALENDAR_TITLE,
 	auctionhouse = L["AUCTIONS"],
 	bags = L["Bags"],
 	bgmap = L["BG Map"],

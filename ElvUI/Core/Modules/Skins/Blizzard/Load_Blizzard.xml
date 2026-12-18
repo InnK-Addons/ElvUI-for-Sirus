@@ -1,6 +1,7 @@
 <Ui xmlns="http://www.blizzard.com/wow/ui/">
 	<Script file="SirusKit.lua"/>
 	<Script file="Achievement.lua"/>
+	<Script file="AdventCalendar.lua"/>
 	<Script file="Alerts.lua"/>
 	<Script file="Arena.lua"/>
 	<Script file="ArenaRegistrar.lua"/>

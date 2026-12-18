@@ -77,6 +77,7 @@ V.skins = {
 	blizzard = {
 		enable = true,
 		achievement = true,
+		adventCalendar = true,
 		alertframes = true,
 		arena = true,
 		arenaregistrar = true,
