@@ -405,7 +405,7 @@ function NP:GetUnitInfo(frame)
 	local unit = frame.unit
 	if not unit then return 3, "ENEMY_PLAYER" end
 
-	local reaction = UnitReaction("player", unit) or 4
+	local reaction = UnitReaction(unit, "player") or 4
 
 	return reaction, NP:GetUnitTypeFromUnit(unit)
 end
@@ -456,6 +456,7 @@ function NP:OnShow(isConfig, dontHideHighlight, unitToken)
 	local oldUnitType = frame.UnitType
 	frame.UnitType = unitType
 	frame.UnitReaction = reaction
+	frame.ThreatStatus = NP:UnitDetailedThreatSituation(frame)
 
 	frame.UnitClass = NP:UnitClass(frame)
 
@@ -564,6 +565,8 @@ function NP:OnHide(isConfig)
 	frame.Spark:Hide()
 	frame.Health.r, frame.Health.g, frame.Health.b = nil, nil, nil
 	frame.Health:Hide()
+	if frame.Health.Text:GetText() then frame.Health.Text:SetText("") end
+	frame.polledHealth, frame.polledMaxHealth = nil, nil
 	frame.CastBar:Hide()
 	frame.CastBar.casting = nil
 	frame.CastBar.channeling = nil
@@ -868,6 +871,34 @@ function NP:OnCreated(frame)
 	NP.CreatedPlates[frame] = true
 end
 
+function NP:UpdateReaction(frame, force)
+	local unit = frame.unit
+	if not unit then return end
+
+	local reaction = UnitReaction(unit, "player")
+	if not reaction then return end
+
+	local changed = reaction ~= frame.UnitReaction
+	if (changed or force) and self:GetUnitTypeFromUnit(unit) ~= frame.UnitType then
+		self:UpdateAllFrame(frame, nil, true)
+		return
+	end
+
+	local status = self:UnitDetailedThreatSituation(frame)
+	if not changed and not force and status == frame.ThreatStatus then return end
+
+	frame.ThreatStatus = status
+	if changed then
+		frame.UnitReaction = reaction
+		if not frame.IconOnlyChanged then
+			self:Update_Name(frame, frame.NameOnlyChanged)
+		end
+		self:StyleFilterUpdate(frame, "UpdateElement_All")
+	end
+
+	self:Update_HealthColor(frame)
+end
+
 local healthEvents = {
 	UNIT_HEALTH = true,
 	UNIT_MAXHEALTH = true
@@ -908,20 +939,12 @@ function NP:OnEvent(event, unit, ...)
 		return
 	end
 
-	if event == "UNIT_FACTION" then
-		local reaction, unitType = NP:GetUnitInfo(self)
-		if unitType == self.UnitType then
-			self.UnitReaction = reaction
-
-			NP:Update_HealthColor(self)
-			if not (self.NameOnlyChanged or self.IconOnlyChanged) then
-				NP:Update_Name(self)
-			end
-			return
-		end
+	if event == "UNIT_FACTION" or event == "UNIT_FLAGS" then
+		NP:UpdateReaction(self, true)
+		return
 	end
 
-	if event == "UNIT_NAME_UPDATE" or event == "UNIT_LEVEL" or event == "UNIT_FACTION" then
+	if event == "UNIT_NAME_UPDATE" or event == "UNIT_LEVEL" then
 		NP:UpdateAllFrame(self, nil, true)
 		return
 	end
@@ -930,7 +953,7 @@ function NP:OnEvent(event, unit, ...)
 end
 
 local unitEvents = {
-	"UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_NAME_UPDATE", "UNIT_LEVEL", "UNIT_FACTION", "UNIT_AURA", "UNIT_ABSORB_AMOUNT_CHANGED"
+	"UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_NAME_UPDATE", "UNIT_LEVEL", "UNIT_FACTION", "UNIT_FLAGS", "UNIT_AURA", "UNIT_ABSORB_AMOUNT_CHANGED"
 }
 local castEvents = {
 	"UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_DELAYED", "UNIT_SPELLCAST_CHANNEL_START",
@@ -1142,6 +1165,10 @@ pixelSnapper:SetScript("OnUpdate", function(_, elapsed)
 			NP:PixelSnap(frame)
 		end
 
+		if pollHealth and frame.unit then
+			NP:UpdateReaction(frame)
+		end
+
 		if pollHealth and frame.unit and frame.Health:IsShown() then
 			local health, maxHealth = NP:GetHealth(frame)
 			if frame.polledHealth ~= health or frame.polledMaxHealth ~= maxHealth then
@@ -1162,12 +1189,7 @@ function NP:UpdateVisiblePlates()
 		NP:SetMouseoverFrame(frame)
 		NP:SetTargetFrame(frame)
 
-		local status = NP:UnitDetailedThreatSituation(frame)
-		if frame.ThreatStatus ~= status then
-			frame.ThreatStatus = status
-
-			NP:Update_HealthColor(frame)
-		end
+		NP:UpdateReaction(frame)
 	end
 end
 
@@ -1302,12 +1324,7 @@ function NP:UNIT_THREAT_LIST_UPDATE(_, unit)
 	for frame in pairs(NP.VisiblePlates) do
 		if frame.unit and UnitIsUnit(frame.unit, unit) then
 			NP:Update_ThreatText(frame)
-			local status = NP:UnitDetailedThreatSituation(frame)
-			if frame.ThreatStatus ~= status then
-				frame.ThreatStatus = status
-
-				NP:Update_HealthColor(frame)
-			end
+			NP:UpdateReaction(frame)
 		end
 	end
 end
@@ -1371,6 +1388,7 @@ function NP:PLAYER_REGEN_DISABLED()
 		E:SetCVar('nameplateShowEnemies', 0)
 	end
 
+	NP:ForEachVisiblePlate("UpdateReaction", true)
 	NP:ForEachVisiblePlate("StyleFilterUpdate", "PLAYER_REGEN_DISABLED")
 end
 
@@ -1401,6 +1419,7 @@ function NP:PLAYER_REGEN_ENABLED()
 		E:SetCVar('nameplateShowEnemies', 1)
 	end
 
+	NP:ForEachVisiblePlate("UpdateReaction", true)
 	NP:ForEachVisiblePlate("StyleFilterUpdate", "PLAYER_REGEN_ENABLED")
 end
 

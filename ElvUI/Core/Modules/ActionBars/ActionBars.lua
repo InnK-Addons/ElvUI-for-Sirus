@@ -1181,6 +1181,26 @@ end
 do
 	local LCG = E.Libs.CustomGlow
 	local spellOverlayFrame, spellOverlayElapsed
+	local usableButtons = {}
+
+	function AB:LAB_ButtonUsable(button)
+		local action = button._state_type == 'action' and button._state_action
+		if not action or not button.parentName then return end
+
+		local spellID = C_ActionBar.GetSpellID(action)
+		if not spellID or not _G.SPELLOVERLAY_ACTIVE_HIGHLIGHT[spellID] then return end
+
+		local proxy = usableButtons[spellID]
+		if not proxy then
+			proxy = CreateFrame('Frame', 'ElvUI_UsableAction'..spellID, E.HiddenFrame)
+			proxy:Hide()
+			proxy.icon = proxy:CreateTexture(nil, 'ARTWORK')
+			usableButtons[spellID] = proxy
+		end
+
+		proxy.action = action
+		ActionButton_UpdateUsable(proxy)
+	end
 
 	function AB.SpellOverlay_OnUpdate(_, e)
 		spellOverlayElapsed = spellOverlayElapsed + e
@@ -1208,6 +1228,13 @@ do
 
 	function AB.SetupSpellOverlay()
 		if not IsSpellOverlayed then return end
+
+		if ActionButton_UpdateUsable and _G.SPELLOVERLAY_ACTIVE_HIGHLIGHT then
+			LAB.RegisterCallback(AB, 'OnButtonUsable', AB.LAB_ButtonUsable)
+			for button in pairs(LAB.actionButtons) do
+				AB:LAB_ButtonUsable(button)
+			end
+		end
 
 		spellOverlayFrame = CreateFrame('Frame')
 		spellOverlayElapsed = 0

@@ -1913,6 +1913,8 @@ function E:DBConvertEnhanced()
 	end
 end
 
+local nameplateHealthFormats = { ['[health:current]'] = 'CURRENT', ['[health:percent]'] = 'PERCENT', ['[health:current-percent]'] = 'CURRENT_PERCENT', ['[health:current-max]'] = 'CURRENT_MAX', ['[health:current-max-percent]'] = 'CURRENT_MAX_PERCENT', ['[health:deficit]'] = 'DEFICIT' }
+
 function E:ConvertLegacyProfile(db)
 	if type(db) ~= 'table' then return end
 
@@ -2025,7 +2027,6 @@ function E:ConvertLegacyProfile(db)
 		},
 	})
 
-	local healthFormats = { ['[health:current]'] = 'CURRENT', ['[health:percent]'] = 'PERCENT', ['[health:current-percent]'] = 'CURRENT_PERCENT', ['[health:current-max]'] = 'CURRENT_MAX', ['[health:current-max-percent]'] = 'CURRENT_MAX_PERCENT', ['[health:deficit]'] = 'DEFICIT' }
 	for _, unit in ipairs({ 'ENEMY_NPC', 'ENEMY_PLAYER', 'FRIENDLY_NPC', 'FRIENDLY_PLAYER' }) do
 		local data = Get(Get(plates, 'units'), unit)
 		local isPlayer, isFriend = strfind(unit, 'PLAYER') ~= nil, strfind(unit, 'FRIENDLY') ~= nil
@@ -2041,7 +2042,7 @@ function E:ConvertLegacyProfile(db)
 		data.nameOnly = nil
 
 		local text = Get(Get(data, 'health'), 'text')
-		if type(text.format) == 'string' and strfind(text.format, '^%[') then text.format = healthFormats[text.format] end
+		if type(text.format) == 'string' and strfind(text.format, '^%[') then text.format = nameplateHealthFormats[text.format] end
 
 		Fill(data, {
 			buffs = { anchorPoint = 'TOPLEFT', growthX = 'RIGHT', size = 27, xOffset = 0, yOffset = 5, countFontSize = 9, countXOffset = 0, countYOffset = 2 },
@@ -2133,7 +2134,9 @@ function E:DBConversions()
 
 	for unit, data in next, E.db.nameplates.units do
 		local text = data.health and data.health.text
-		if text and text.format == '' then
+		if text and nameplateHealthFormats[text.format] then
+			text.format = nameplateHealthFormats[text.format]
+		elseif text and text.format == '' then
 			local default = P.nameplates.units[unit]
 			text.format = default and default.health.text.format or nil
 		end

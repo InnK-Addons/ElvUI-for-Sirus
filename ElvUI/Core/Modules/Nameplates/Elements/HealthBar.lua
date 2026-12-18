@@ -179,14 +179,15 @@ function NP:Configure_HealthBar(frame, configuring)
 		self:Configure_HealthBarScale(frame, frame.currentScale or 1, configuring)
 
 		E:SetSmoothing(healthBar, self.db.smoothbars)
+	end
 
-		if db.text.enable then
-			healthBar.Text:ClearAllPoints()
-			healthBar.Text:Point(E.InversePoints[db.text.position], db.text.parent == "Nameplate" and frame or frame[db.text.parent], db.text.position, db.text.xOffset, db.text.yOffset)
-			healthBar.Text:Show()
-		else
-			healthBar.Text:Hide()
-		end
+	if db.text.enable then
+		healthBar.Text:ClearAllPoints()
+		healthBar.Text:Point(E.InversePoints[db.text.position], db.text.parent == "Nameplate" and frame or frame[db.text.parent], db.text.position, db.text.xOffset, db.text.yOffset)
+		healthBar.Text:Show()
+	else
+		healthBar.Text:SetText("")
+		healthBar.Text:Hide()
 	end
 end
 
