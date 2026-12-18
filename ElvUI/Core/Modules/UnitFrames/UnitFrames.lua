@@ -1498,17 +1498,21 @@ function UF:SetStatusBarBackdropPoints(statusBar, statusBarTex, backdropTex, sta
 	end
 end
 
+local function RefreshStatusBarFill(statusBar)
+	statusBar:SetOrientation(statusBar:GetOrientation())
+end
+
 function UF:ToggleTransparentStatusBar(isTransparent, statusBar, backdropTex, adjustBackdropPoints, invertColors)
 	statusBar.isTransparent = isTransparent
 	statusBar.invertColors = invertColors
 	statusBar.backdropTex = backdropTex
 
 	local statusBarTex = statusBar:GetStatusBarTexture()
-	statusBarTex:SetInside(nil, 0, 0)
 	local statusBarOrientation = statusBar:GetOrientation()
 
 	if not statusBar.hookedColor then
 		hooksecurefunc(statusBar, "SetStatusBarColor", UF.UpdateBackdropTextureColor)
+		statusBar:HookScript("OnSizeChanged", RefreshStatusBarFill)
 		statusBar.hookedColor = true
 	end
 

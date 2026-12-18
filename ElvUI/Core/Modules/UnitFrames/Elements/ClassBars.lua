@@ -59,7 +59,10 @@ function UF:Configure_ClassBar(frame)
 	bars.origParent = frame
 
 	if not frame.USE_CLASSBAR then
-		if bars and bars.Holder then
+		if frame.AdditionalPower then
+			frame:DisableElement("AdditionalPower")
+		end
+		if bars.Holder then
 			bars.Holder:Hide()
 		end
 		return
@@ -235,26 +238,9 @@ function UF:Configure_ClassBar(frame)
 		end
 	end
 
-	if frame.USE_CLASSBAR then
-		if frame.AdditionalPower and not frame:IsElementEnabled("AdditionalPower") then
-			frame:EnableElement("AdditionalPower")
-		end
-		if frame.Runes and not frame:IsElementEnabled("Runes") then
-			frame:EnableElement("Runes")
-		end
-		if bars.Holder then
-			bars.Holder:Show()
-		end
-	else
-		if frame.AdditionalPower and frame:IsElementEnabled("AdditionalPower") then
-			frame:DisableElement("AdditionalPower")
-		end
-		if frame.Runes and frame:IsElementEnabled("Runes") then
-			frame:DisableElement("Runes")
-		end
-		if bars.Holder then
-			bars.Holder:Hide()
-		end
+	frame:EnableElement(frame.ClassBar, frame.realUnit or frame.unit)
+	if bars.Holder then
+		bars.Holder:Show()
 	end
 end
 
