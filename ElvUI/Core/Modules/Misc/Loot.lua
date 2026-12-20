@@ -28,6 +28,8 @@ local frame = _G.LootFrame
 local buttons = {}
 local holder, empty
 local inset, iconSize, gap = 5, 28, 2
+local headerHeight = 21
+local topInset = headerHeight + inset
 local rowHeight = iconSize + gap
 local textSpace = 2 * inset + iconSize + 6
 
@@ -125,7 +127,7 @@ local function LayoutLoot()
 		end
 	end
 
-	local padding = 2 * inset - gap + (paged and 32 or 0)
+	local padding = topInset + inset - gap + (paged and 32 or 0)
 	local scale = _G.UIParent:GetEffectiveScale() / frame:GetEffectiveScale()
 	local limit = max(1, floor((_G.UIParent:GetHeight() * scale - padding - 16) / rowHeight))
 	local columns = max(1, ceil(rows / limit))
@@ -141,7 +143,7 @@ local function LayoutLoot()
 		if button:IsShown() then
 			local column = floor(index / perColumn)
 			button:ClearAllPoints()
-			button:Point('TOPRIGHT', frame, 'TOPLEFT', (column + 1) * width - inset, -inset - (index % perColumn) * rowHeight)
+			button:Point('TOPRIGHT', frame, 'TOPLEFT', (column + 1) * width - inset, -topInset - (index % perColumn) * rowHeight)
 			button.lootText:SetWidth(width - textSpace)
 			button:SetHitRectInsets(2 * inset + button:GetWidth() - width, 0, 0, 0)
 			index = index + 1
@@ -179,12 +181,20 @@ local function PositionLoot()
 		local x, y = _G.GetCursorPosition()
 		local scale = frame:GetEffectiveScale()
 		frame:ClearAllPoints()
-		frame:SetPoint('TOPLEFT', _G.UIParent, 'BOTTOMLEFT', x / scale - 40, y / scale + inset + iconSize / 2)
+		frame:SetPoint('TOPLEFT', _G.UIParent, 'BOTTOMLEFT', x / scale - 40, y / scale + topInset + iconSize / 2)
 	else
 		E:EnableMover('LootFrameMover')
 		frame:ClearAllPoints()
 		frame:SetPoint('TOPLEFT', holder)
 	end
+
+	local title = _G.LOOT
+	if _G.IsFishingLoot() then
+		title = L["Fishy Loot"]
+	elseif not _G.UnitIsFriend('player', 'target') and _G.UnitIsDead('target') then
+		title = _G.UnitName('target')
+	end
+	frame.TitleText:SetText(title)
 end
 
 function M:LoadLoot()
@@ -197,24 +207,20 @@ function M:LoadLoot()
 
 	S:HandleFrame(frame, true)
 	frame:SetHitRectInsets(0, 0, 0, 0)
-	local close = frame.CloseButton or _G.LootFrameCloseButton or _G.LootCloseButton
-	if close then close:Hide() end
 	if frame.NineSlice then frame.NineSlice:Hide() end
 	if frame.Inset then frame.Inset:Hide() end
-	if frame.TitleText then
-		frame.TitleText:Hide()
-	else
-		for _, region in ipairs({ frame:GetRegions() }) do
-			if region:IsObjectType('FontString') and not region:GetName() then
-				region:Hide()
-				break
-			end
-		end
-	end
+
+	local title = frame.TitleText
+	title:SetParent(frame)
+	title:ClearAllPoints()
+	title:Point('TOPLEFT', frame, 'TOPLEFT', 8, -6)
+	title:Point('TOPRIGHT', frame, 'TOPRIGHT', -26, -6)
+	title:SetJustifyH('LEFT')
+	title:FontTemplate(nil, nil, 'OUTLINE')
 
 	empty = frame:CreateFontString(nil, 'OVERLAY')
 	empty:FontTemplate()
-	empty:Point('CENTER', frame, 'CENTER')
+	empty:Point('CENTER', frame, 'CENTER', 0, -headerHeight / 2)
 	empty:SetText(L["No Loot"])
 	empty:Hide()
 
