@@ -200,6 +200,10 @@ end
 function M:LoadLoot()
 	if not E.private.general.loot then return end
 
+	if not _G.tContains(_G.UISpecialFrames, 'LootFrame') then
+		_G.tinsert(_G.UISpecialFrames, 'LootFrame')
+	end
+
 	holder = _G.CreateFrame('Frame', 'ElvLootFrameHolder', E.UIParent)
 	holder:Point('TOPLEFT', E.UIParent, 'TOPLEFT', 418, -186)
 	holder:Size(150, 22)
