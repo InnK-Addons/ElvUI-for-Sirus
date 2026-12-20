@@ -149,9 +149,10 @@ local function HandleStepSlider(frame)
 	end
 end
 
-local function HandleCheckButton(frame)
+local function HandleCheckButton(frame, inScrollFrame)
 	if frame and frame.Button and not frame.Button.isSkinned then
 		S:HandleCheckBox(frame.Button)
+		if inScrollFrame then S:MoveBackdropFillToFrame(frame.Button) end
 	end
 end
 
@@ -239,7 +240,7 @@ local function LoadSkin()
 	end
 
 	for _, checkButton in next, (account and account.settingsCheckButtons) or {} do
-		HandleCheckButton(checkButton)
+		HandleCheckButton(checkButton, true)
 	end
 
 	for _, system in next, manager.registeredSystemFrames or {} do

@@ -1392,9 +1392,20 @@ function S:HandleDropDownBox(frame, width, template)
 	end
 end
 
-local function StatusBarBackdropColor(backdrop)
+local function BackdropFillColor(backdrop)
 	backdrop.fill:SetVertexColor(unpack(backdrop.template == 'Transparent' and E.media.backdropfadecolor or E.media.backdropcolor))
 	backdrop:SetBackdropColor(0, 0, 0, 0)
+end
+
+function S:MoveBackdropFillToFrame(frame)
+	local backdrop = frame.backdrop
+	if not backdrop.fill then
+		backdrop.fill = frame:CreateTexture(nil, 'BACKGROUND')
+		backdrop.fill:SetTexture(E.media.blankTex)
+		backdrop.fill:SetInside(backdrop)
+		backdrop.callbackBackdropColor = BackdropFillColor
+	end
+	BackdropFillColor(backdrop)
 end
 
 function S:HandleStatusBar(frame, color, template)
@@ -1410,14 +1421,7 @@ function S:HandleStatusBar(frame, color, template)
 		texture:SetDrawLayer('BORDER')
 	end
 
-	local backdrop = frame.backdrop
-	if not backdrop.fill then
-		backdrop.fill = frame:CreateTexture(nil, 'BACKGROUND')
-		backdrop.fill:SetTexture(E.media.blankTex)
-		backdrop.fill:SetInside(backdrop)
-		backdrop.callbackBackdropColor = StatusBarBackdropColor
-	end
-	StatusBarBackdropColor(backdrop)
+	S:MoveBackdropFillToFrame(frame)
 end
 
 function S:ForEachCheckboxTextureRegion(checkbox, func)
