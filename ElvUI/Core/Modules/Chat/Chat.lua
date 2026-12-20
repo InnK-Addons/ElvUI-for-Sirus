@@ -980,6 +980,17 @@ function CH:ClearSnapping()
 	CH.db.panelSnapRightID = nil
 end
 
+local function RestoreUndockedPosition(chat)
+	if chat.isDocked or chat.isTemporary or not chat:IsShown() then return end
+
+	local id = chat:GetID()
+	if CH.db.panelSnapping and (id == CH.db.panelSnapLeftID or id == CH.db.panelSnapRightID) then return end
+
+	if _G.GetChatWindowSavedPosition(id) then
+		_G.FCF_RestorePositionAndDimensions(chat)
+	end
+end
+
 function CH:ResnapDock()
 	if not CH.Initialized then return end
 
@@ -2846,6 +2857,7 @@ function CH:Initialize()
 	CH:SecureHook('FCFDock_SelectWindow')
 	CH:SecureHook('FCFDock_ScrollToSelectedTab')
 
+	CH:ForEachChat(RestoreUndockedPosition)
 	CH:SetupChat()
 	CH:DefaultSmileys()
 	CH:UpdateChatKeywords()
