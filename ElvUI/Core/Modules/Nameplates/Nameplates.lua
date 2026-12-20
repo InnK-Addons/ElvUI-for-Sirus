@@ -699,7 +699,7 @@ function NP:SetSize(frame)
 
 	if unitFrame and NP:IsSirusNameplates() then
 		unitFrame:ClearAllPoints()
-		unitFrame:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
+		unitFrame:SetPoint("BOTTOM", frame, "BOTTOM", 0, 0)
 		unitFrame:SetSize(width, height)
 	end
 
