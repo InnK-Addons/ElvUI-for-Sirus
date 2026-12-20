@@ -1409,6 +1409,9 @@ end
 
 function E:UpdateChat(skipCallback)
 	Chat:SetupChat()
+	Chat:UpdateSettings()
+	Chat:UpdateChatKeywords()
+	Chat:ToggleCopyChatButtons()
 	Chat:UpdateEditboxAnchors()
 	Chat:UpdateDPSLinks()
 

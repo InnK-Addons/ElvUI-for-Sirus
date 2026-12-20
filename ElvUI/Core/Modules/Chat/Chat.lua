@@ -347,9 +347,9 @@ function CH:EditBoxOnKeyDown(key)
 end
 
 function CH:EditBoxFocusGained()
-	if not _G.LeftChatPanel:IsShown() then
+	if E.db.LeftChatPanelFaded then
 		_G.LeftChatPanel.editboxforced = true
-		_G.LeftChatToggleButton:OnEnter()
+		LO:FadeChatForInput(true)
 		self:Show()
 	end
 end
@@ -359,7 +359,7 @@ function CH:EditBoxFocusLost()
 		_G.LeftChatPanel.editboxforced = nil
 
 		if _G.LeftChatPanel:IsShown() then
-			_G.LeftChatToggleButton:OnLeave()
+			LO:FadeChatForInput(false)
 			self:Hide()
 		end
 	end
@@ -811,6 +811,9 @@ function CH:UpdateEditboxAnchors(cvar, value)
 	local classic = value == 'classic'
 	local leftChat = classic and _G.LeftChatPanel
 	local panel = 22
+	local showLeftPanel = E.db.datatexts.panels.LeftChatDataPanel.enable
+	local below = CH.db.editBoxPosition == 'BELOW_CHAT' and (not classic or showLeftPanel)
+	local belowInside = CH.db.editBoxPosition == 'BELOW_CHAT_INSIDE'
 
 	CH:ForEachChat(function(frame)
 		local editbox = frame.editBox
@@ -820,9 +823,7 @@ function CH:UpdateEditboxAnchors(cvar, value)
 		editbox:ClearAllPoints()
 
 		local anchorTo = leftChat or frame
-		local below, belowInside = CH.db.editBoxPosition == 'BELOW_CHAT', CH.db.editBoxPosition == 'BELOW_CHAT_INSIDE'
 		if below or belowInside then
-			local showLeftPanel = E.db.datatexts.panels.LeftChatDataPanel.enable
 			editbox:Point('TOPLEFT', anchorTo, 'BOTTOMLEFT', classic and (showLeftPanel and 1 or 0) or -2, (classic and (belowInside and 1 or 0) or -5) + (belowInside and panel or 0))
 			editbox:Point('BOTTOMRIGHT', anchorTo, 'BOTTOMRIGHT', classic and (showLeftPanel and -1 or 0) or -2, (classic and (belowInside and 1 or 0) or -5) + (belowInside and 0 or -panel))
 		else
@@ -837,6 +838,8 @@ function CH:FindChatWindows()
 	if not CH.db.panelSnapping then return end
 
 	local left, right = CH.LeftChatWindow, CH.RightChatWindow
+	if left and _G.CHAT_FRAMES[CH.db.panelSnapLeftID] ~= left:GetName() then left = nil end
+	if right and _G.CHAT_FRAMES[CH.db.panelSnapRightID] ~= right:GetName() then right = nil end
 
 	-- they already exist just return them :)
 	if left and right then
@@ -980,8 +983,13 @@ function CH:ClearSnapping()
 	CH.db.panelSnapRightID = nil
 end
 
-local function RestoreUndockedPosition(chat)
-	if chat.isDocked or chat.isTemporary or not chat:IsShown() then return end
+local function RestoreChatPosition(chat)
+	if chat.isTemporary then return end
+	if chat == _G.DEFAULT_CHAT_FRAME then
+		if CH.db.panelSnapping then return end
+	elseif chat.isDocked or not chat:IsShown() then
+		return
+	end
 
 	local id = chat:GetID()
 	if CH.db.panelSnapping and (id == CH.db.panelSnapLeftID or id == CH.db.panelSnapRightID) then return end
@@ -2857,7 +2865,7 @@ function CH:Initialize()
 	CH:SecureHook('FCFDock_SelectWindow')
 	CH:SecureHook('FCFDock_ScrollToSelectedTab')
 
-	CH:ForEachChat(RestoreUndockedPosition)
+	CH:ForEachChat(RestoreChatPosition)
 	CH:SetupChat()
 	CH:DefaultSmileys()
 	CH:UpdateChatKeywords()

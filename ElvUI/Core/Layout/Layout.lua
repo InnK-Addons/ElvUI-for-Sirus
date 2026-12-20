@@ -73,6 +73,12 @@ local function fadeChatPanel(self, duration, alpha)
 	end
 end
 
+function LO:FadeChatForInput(show)
+	if E.db.LeftChatPanelFaded then
+		fadeChatPanel(_G.LeftChatToggleButton, 0.3, show and 1 or 0)
+	end
+end
+
 local function ChatButton_OnEnter(self)
 	if E.db[self.parent:GetName()..'Faded'] then
 		fadeChatPanel(self, 0.3, 1)
@@ -85,7 +91,7 @@ local function ChatButton_OnEnter(self)
 end
 
 local function ChatButton_OnLeave(self)
-	if E.db[self.parent:GetName()..'Faded'] then
+	if not self.parent.editboxforced and E.db[self.parent:GetName()..'Faded'] then
 		fadeChatPanel(self, 0.3, 0)
 	end
 
