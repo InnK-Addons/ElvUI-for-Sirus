@@ -175,6 +175,7 @@ local function LoadSkin()
 
 	S:HandleIcon(PetJournal.PetDisplay.InfoButton.Icon)
 	S:HandleItemButton(_G.PetJournal.SummonRandomFavoritePetButton, true)
+	_G.PetJournal.SummonRandomFavoritePetButton.IconTexture:SetDrawLayer("ARTWORK")
 	RestoreSummonIcon(_G.PetJournal.SummonRandomFavoritePetButton, "IconTexture", 317619, "Interface\\Icons\\INV_Pet_BabyMoose")
 
 		local WardrobeCollectionFrame = _G.WardrobeCollectionFrame
