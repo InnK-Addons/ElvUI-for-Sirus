@@ -1723,6 +1723,9 @@ P.unitframe = {
 			},
 			power = {
 				enable = true,
+				powerPrediction = false,
+				powerPredictionUsePowerColor = true,
+				powerPredictionColor = { r = 1, g = 1, b = 1 },
 				text_format = "[powercolor][power:current]",
 				width = "fill",
 				height = 10,
