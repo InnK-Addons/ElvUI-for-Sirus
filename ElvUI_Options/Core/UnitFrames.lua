@@ -3066,6 +3066,11 @@ E.Options.args.unitframe = {
 									type = "color",
 									name = L["Interrupted"]
 								},
+								castbarTextColor = {
+									order = 13,
+									type = "color",
+									name = L["Castbar Text Color"]
+								},
 							}
 						},
 						auraBars = {
