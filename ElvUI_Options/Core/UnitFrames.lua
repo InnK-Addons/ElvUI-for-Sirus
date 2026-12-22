@@ -909,21 +909,53 @@ local function GetOptionsTable_Power(hasDetatchOption, updateFunc, groupName, nu
 		}
 	}
 
+	if groupName == "player" then
+		config.args.powerPrediction = {
+			order = 11,
+			type = "toggle",
+			name = L["Spell Cost"],
+			desc = L["Shows the power cost of the spell being cast on the power bar."]
+		}
+		config.args.powerPredictionUsePowerColor = {
+			order = 12,
+			type = "toggle",
+			name = L["Use Power Color"],
+			desc = L["Color the spell cost with the current power color. Disable this to use a custom color."],
+			disabled = function() return not E.db.unitframe.units[groupName].power.powerPrediction end
+		}
+		config.args.powerPredictionColor = {
+			order = 13,
+			type = "color",
+			name = L["Spell Cost Color"],
+			disabled = function() return not E.db.unitframe.units[groupName].power.powerPrediction or E.db.unitframe.units[groupName].power.powerPredictionUsePowerColor end,
+			get = function(info)
+				local c = E.db.unitframe.units[groupName].power.powerPredictionColor
+				local d = P.unitframe.units[groupName].power.powerPredictionColor
+				return c.r, c.g, c.b, d.r, d.g, d.b
+			end,
+			set = function(info, r, g, b)
+				local c = E.db.unitframe.units[groupName].power.powerPredictionColor
+				c.r, c.g, c.b = r, g, b
+				updateFunc(UF, groupName, numUnits)
+			end
+		}
+	end
+
 	if hasDetatchOption then
 		config.args.detachFromFrame = {
-			order = 11,
+			order = 15,
 			type = "toggle",
 			name = L["Detach From Frame"]
 		}
 		config.args.detachedWidth = {
-			order = 12,
+			order = 16,
 			type = "range",
 			name = L["Detached Width"],
 			disabled = function() return not E.db.unitframe.units[groupName].power.detachFromFrame end,
 			min = 15, max = 1000, step = 1
 		}
 		config.args.parent = {
-			order = 13,
+			order = 17,
 			type = "select",
 			name = L["Parent"],
 			desc = L["Choose UIPARENT to prevent it from hiding with the unitframe."],
