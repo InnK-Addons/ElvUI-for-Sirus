@@ -249,6 +249,11 @@ function UF:Configure_Castbar(frame)
 		castbar.custom_backdrop = UF.db.colors.customcastbarbackdrop and UF.db.colors.castbar_backdrop
 		UF:ToggleTransparentStatusBar(UF.db.colors.transparentCastbar, castbar, castbar.bg, nil, UF.db.colors.invertCastbar)
 
+		--Castbar text color
+		local textColor = UF.db.colors.castbarTextColor or {r = 0.84, g = 0.75, b = 0.65}
+		castbar.Time:SetTextColor(textColor.r, textColor.g, textColor.b)
+		castbar.Text:SetTextColor(textColor.r, textColor.g, textColor.b)
+
 		--Castbar specific font settings
 		if db.castbar.font then
 			local font = LSM:Fetch("font", db.castbar.font)
