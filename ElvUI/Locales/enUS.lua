@@ -434,6 +434,7 @@ L["System"] = true
 L["Talent/Loot Specialization"] = true
 L["Target Aura Bars"] = true
 L["Target Castbar"] = true
+L["Castbar Text Color"] = true
 L["Target Frame"] = true
 L["Target Mitigation"] = true
 L["Targeted By:"] = true

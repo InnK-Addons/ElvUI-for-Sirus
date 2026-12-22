@@ -1070,6 +1070,11 @@ do
 			end
 		end
 
+		--Castbar text color (new setting, keep the old default color)
+		if not E.db.unitframe.colors.castbarTextColor then
+			E.db.unitframe.colors.castbarTextColor = E:CopyTable({}, P.unitframe.colors.castbarTextColor)
+		end
+
 		--Health Backdrop Multiplier
 		if E.db.unitframe.colors.healthmultiplier ~= nil then
 			if E.db.unitframe.colors.healthmultiplier > 0.75 then
