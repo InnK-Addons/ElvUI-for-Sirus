@@ -2049,6 +2049,7 @@ L["COMBAT"] = true
 L["Cast Color"] = true
 L["Cast No Interrupt Color"] = true
 L["Castbar"] = true
+L["Castbar Text Color"] = true
 L["Circle"] = true
 L["Class Totems"] = true
 L["Clear"] = true
