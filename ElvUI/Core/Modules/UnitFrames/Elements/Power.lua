@@ -3,8 +3,16 @@ local UF = E:GetModule("UnitFrames")
 local ElvUF = E.oUF
 
 local random = random
+local max = math.max
 
 local CreateFrame = CreateFrame
+local GetSpellInfo = GetSpellInfo
+local UnitCastingInfo = UnitCastingInfo
+local UnitPower = UnitPower
+local UnitPowerMax = UnitPowerMax
+local UnitPowerType = UnitPowerType
+
+local POWER_PREDICTION_MULTIPLIER = 0.8
 
 function UF:Construct_PowerBar(frame, bg, text, textPos)
 	local power = CreateFrame("StatusBar", nil, frame)
@@ -212,11 +220,179 @@ function UF:Configure_Power(frame)
 
 	--Transparency Settings
 	UF:ToggleTransparentStatusBar(UF.db.colors.transparentPower, power, power.BG, nil, UF.db.colors.invertPower)
+
+	if frame.PowerPrediction then
+		frame.PowerPrediction.bar:SetFrameLevel(power:GetFrameLevel() + 1)
+	end
+end
+
+function UF:Construct_PowerPrediction(frame)
+	local bar = CreateFrame("StatusBar", nil, frame.Power)
+	bar:SetStatusBarTexture(E.media.blankTex)
+	bar:SetMinMaxValues(0, 1)
+	bar:SetValue(1)
+	bar:Hide()
+
+	return {
+		bar = bar
+	}
+end
+
+local function PowerPrediction_Clear(frame)
+	local prediction = frame.PowerPrediction
+	if not prediction then return end
+
+	prediction.cost = nil
+	prediction.powerType = nil
+	prediction.bar:Hide()
+end
+
+local function PowerPrediction_UpdateColor(frame, r, g, b)
+	local prediction = frame.PowerPrediction
+	if not prediction then return end
+
+	local bar = prediction.bar
+	if prediction.usePowerColor then
+		r = r or prediction.powerColorR
+		g = g or prediction.powerColorG
+		b = b or prediction.powerColorB
+		if r and g and b then
+			bar:SetStatusBarColor(r * POWER_PREDICTION_MULTIPLIER, g * POWER_PREDICTION_MULTIPLIER, b * POWER_PREDICTION_MULTIPLIER)
+		end
+	else
+		local c = prediction.color
+		if c then
+			bar:SetStatusBarColor(c.r, c.g, c.b)
+		end
+	end
+end
+
+local function PowerPrediction_Start(frame, event, unit, spell, rank)
+	local prediction = frame.PowerPrediction
+	if not prediction or not prediction.enabled then return end
+
+	if not spell then
+		spell, rank = UnitCastingInfo(unit)
+	end
+
+	local powerCost, powerType
+	if spell then
+		if rank and rank ~= "" then
+			_, _, _, powerCost, _, powerType = GetSpellInfo(spell, rank)
+		else
+			_, _, _, powerCost, _, powerType = GetSpellInfo(spell)
+		end
+	end
+
+	-- 3.3.5a has no spell ID in cast events and no GetSpellPowerCost, so the cost comes from GetSpellInfo.
+	if not powerCost or powerCost <= 0 or not powerType or powerType ~= UnitPowerType(unit) then
+		PowerPrediction_Clear(frame)
+		return
+	end
+
+	prediction.cost = powerCost
+	prediction.powerType = powerType
+	UF:Update_PowerPrediction(frame, unit)
+end
+
+function UF:Configure_PowerPrediction(frame)
+	local prediction = frame.PowerPrediction
+	if not prediction then return end
+
+	local db = frame.db and frame.db.power
+	if db then
+		prediction.usePowerColor = db.powerPredictionUsePowerColor ~= false
+		prediction.color = db.powerPredictionColor
+	end
+
+	if db and db.enable and db.powerPrediction then
+		if not prediction.enabled then
+			prediction.enabled = true
+
+			frame:RegisterEvent("UNIT_SPELLCAST_START", PowerPrediction_Start)
+			frame:RegisterEvent("UNIT_SPELLCAST_STOP", PowerPrediction_Clear)
+			frame:RegisterEvent("UNIT_SPELLCAST_FAILED", PowerPrediction_Clear)
+			frame:RegisterEvent("UNIT_SPELLCAST_INTERRUPTED", PowerPrediction_Clear)
+			frame:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED", PowerPrediction_Clear)
+			frame:RegisterEvent("UNIT_DISPLAYPOWER", PowerPrediction_Clear)
+		end
+
+		PowerPrediction_UpdateColor(frame)
+		UF:Update_PowerPrediction(frame)
+	else
+		if prediction.enabled then
+			prediction.enabled = nil
+
+			frame:UnregisterEvent("UNIT_SPELLCAST_START", PowerPrediction_Start)
+			frame:UnregisterEvent("UNIT_SPELLCAST_STOP", PowerPrediction_Clear)
+			frame:UnregisterEvent("UNIT_SPELLCAST_FAILED", PowerPrediction_Clear)
+			frame:UnregisterEvent("UNIT_SPELLCAST_INTERRUPTED", PowerPrediction_Clear)
+			frame:UnregisterEvent("UNIT_SPELLCAST_SUCCEEDED", PowerPrediction_Clear)
+			frame:UnregisterEvent("UNIT_DISPLAYPOWER", PowerPrediction_Clear)
+		end
+
+		prediction.cost = nil
+		prediction.powerType = nil
+		prediction.bar:Hide()
+	end
+end
+
+function UF:Update_PowerPrediction(frame, unit)
+	local prediction = frame.PowerPrediction
+	if not prediction then return end
+
+	local bar, power = prediction.bar, frame.Power
+	local cost = prediction.cost
+	if not cost or not power:IsShown() then
+		bar:Hide()
+		return
+	end
+
+	unit = unit or frame.unit or "player"
+
+	local powerType = UnitPowerType(unit)
+	if powerType ~= prediction.powerType then
+		bar:Hide()
+		return
+	end
+
+	local current = UnitPower(unit, powerType)
+	local maxPower = UnitPowerMax(unit, powerType)
+	local width = power:GetWidth()
+	if not current or not maxPower or maxPower <= 0 or current <= 0 or not width or width <= 0 then
+		bar:Hide()
+		return
+	end
+
+	-- The spent part cannot be larger than the power that is currently shown.
+	local amount = cost < current and cost or current
+	local barWidth = (amount / maxPower) * width
+	if barWidth <= 0 then
+		bar:Hide()
+		return
+	end
+
+	local texture = power:GetStatusBarTexture()
+	bar:ClearAllPoints()
+	bar:SetPoint("TOP", power, "TOP")
+	bar:SetPoint("BOTTOM", power, "BOTTOM")
+	if texture then
+		bar:SetPoint("RIGHT", texture, "RIGHT")
+	else
+		bar:SetPoint("RIGHT", power, "LEFT", (current / maxPower) * width, 0)
+	end
+
+	bar:SetWidth(max(barWidth, 0.001))
+	bar:SetMinMaxValues(0, 1)
+	bar:SetValue(1)
+	PowerPrediction_UpdateColor(frame)
+	bar:Show()
 end
 
 local tokens = {[0] = "MANA", "RAGE", "FOCUS", "ENERGY", "RUNIC_POWER"}
-function UF:PostUpdatePowerColor()
+function UF:PostUpdatePowerColor(unit, r, g, b)
 	local parent = self.origParent or self:GetParent()
+	local prediction = parent.PowerPrediction
 
 	if parent.isForced then
 		local color = ElvUF.colors.power[tokens[random(0, 4)]]
@@ -224,7 +400,18 @@ function UF:PostUpdatePowerColor()
 
 		if not self.colorClass then
 			self:SetStatusBarColor(color[1], color[2], color[3])
+
+			if prediction then
+				r, g, b = color[1], color[2], color[3]
+			end
 		end
+	end
+
+	if prediction then
+		if r and g and b then
+			prediction.powerColorR, prediction.powerColorG, prediction.powerColorB = r, g, b
+		end
+		PowerPrediction_UpdateColor(parent, r, g, b)
 	end
 end
 
@@ -241,5 +428,9 @@ function UF:PostUpdatePower(unit)
 	--Force update to AdditionalPower in order to reposition text if necessary
 	if parent:IsElementEnabled("AdditionalPower") then
 		E:Delay(0.01, parent.UpdateElement, parent, "AdditionalPower") --Delay it slightly so Power text has a chance to clear itself first
+	end
+
+	if parent.PowerPrediction and parent.PowerPrediction.cost then
+		UF:Update_PowerPrediction(parent, unit)
 	end
 end
