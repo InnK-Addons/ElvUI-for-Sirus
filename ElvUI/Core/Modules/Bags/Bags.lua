@@ -57,7 +57,7 @@ local GetGuildBankItemLink = GetGuildBankItemLink
 local GetGuildBankTabInfo = GetGuildBankTabInfo
 
 local IsBagOpen = IsBagOpen
-local IsShiftKeyDown, IsControlKeyDown = IsShiftKeyDown, IsControlKeyDown
+local IsShiftKeyDown, IsControlKeyDown, IsAltKeyDown = IsShiftKeyDown, IsControlKeyDown, IsAltKeyDown
 local CloseBag, CloseBackpack, CloseBankFrame = CloseBag, CloseBackpack, CloseBankFrame
 
 local C_Item_GetItemInfo = C_Item.GetItemInfo
@@ -1841,8 +1841,14 @@ function B:ConstructPurchaseButton(frame, text, texture, template)
 	return button
 end
 
+function B:IsMoveKeyDown()
+	local key = B.db.bagMoveModifier or 'SHIFT'
+
+	return key == 'NONE' or (key == 'SHIFT' and IsShiftKeyDown()) or (key == 'CTRL' and IsControlKeyDown()) or (key == 'ALT' and IsAltKeyDown()) or false
+end
+
 function B:Container_OnDragStart()
-	if IsShiftKeyDown() then
+	if B:IsMoveKeyDown() then
 		self:StartMoving()
 	end
 end
@@ -1860,7 +1866,14 @@ end
 function B:Container_HelpTooltip()
 	GameTooltip:SetOwner(self, 'ANCHOR_TOPLEFT', 0, 4)
 	GameTooltip:ClearLines()
-	GameTooltip:AddDoubleLine(L["Hold Shift + Drag:"], L["Temporary Move"], 1, 1, 1)
+	local key = B.db.bagMoveModifier or 'SHIFT'
+	local keyText = (key == 'CTRL' and L["CTRL_KEY_TEXT"]) or (key == 'ALT' and L["ALT_KEY_TEXT"]) or L["SHIFT_KEY_TEXT"]
+
+	if key == 'NONE' then
+		GameTooltip:AddDoubleLine(L["Drag:"], L["Temporary Move"], 1, 1, 1)
+	else
+		GameTooltip:AddDoubleLine(format(L["Hold %s + Drag:"], keyText), L["Temporary Move"], 1, 1, 1)
+	end
 	GameTooltip:AddDoubleLine(L["Hold Control + Right Click:"], L["Reset Position"], 1, 1, 1)
 	GameTooltip:Show()
 end
