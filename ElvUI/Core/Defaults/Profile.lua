@@ -418,6 +418,7 @@ P.bags = {
 	disableBagSort = false,
 	disableBankSort = false,
 	strata = 'HIGH',
+	bagMoveModifier = 'SHIFT',
 	qualityColors = true,
 	specialtyColors = true,
 	showBindType = false,
