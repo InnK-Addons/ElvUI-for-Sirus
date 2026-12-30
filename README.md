@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/InnK-Addons/.github/main/banners/ElvUI-Sirus-Reborn.webp" alt="ElvUI для Sirus Reborn" width="100%">
+  <img src="https://raw.githubusercontent.com/InnK-Addons/.github/main/banners/ElvUI-for-Sirus.webp" alt="ElvUI" width="100%">
 </p>
 
 <p align="center">
