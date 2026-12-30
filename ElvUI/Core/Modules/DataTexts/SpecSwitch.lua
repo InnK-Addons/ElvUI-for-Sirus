@@ -111,7 +111,7 @@ local function OnEvent(self)
 
 	activeGroup = (ready and C_Talent.GetActiveTalentGroup()) or 1
 
-	if not synced and ready and C_Talent.IsSpecInfoLoaded() then
+	if not synced and ready then
 		synced = true
 		selectedIndex = activeGroup
 	end

@@ -10,6 +10,7 @@ local ACH = E.Libs.ACH
 local L = E.Libs.ACL:GetLocale('ElvUI', E.global.general.locale)
 local C = {
 	version = E:ParseVersionString('ElvUI_Options'),
+	guideURL = E.repositoryURL..'/blob/reborn/README.md',
 	Blank = function() return "" end,
 	SearchCache = {},
 	SearchText = '',
@@ -285,13 +286,13 @@ E.Options.args.info.args.main.inline = true
 
 for index, data in next, {
 	{ key = 'discord',		name = L["Discord"],				url = 'https://discord.gg/innk' },
-	{ key = 'issues',		name = L["Ticket Tracker"],			url = 'https://github.com/accidev/ElvUI-Sirus-Reborn/issues' },
-	{ key = 'wiki',			name = L["Wiki"],					url = 'https://github.com/InnK-Addons/ElvUI-for-Sirus/wiki' },
-	{ key = 'master',		name = L["Master Version"],			url = 'https://github.com/accidev/ElvUI-Sirus-Reborn/archive/refs/heads/main.zip' },
-	{ key = 'changelog',	name = L["Changelog"],				url = 'https://github.com/accidev/ElvUI-Sirus-Reborn/blob/main/CHANGELOG.md' },
-	{ key = 'customTexts',	name = L["Custom Texts"],			url = 'https://github.com/InnK-Addons/ElvUI-for-Sirus/wiki/custom-texts' },
-	{ key = 'paging',		name = L["Action Paging"],			url = 'https://github.com/InnK-Addons/ElvUI-for-Sirus/wiki/paging' },
-	{ key = 'performance',	name = L["Performance"],			url = 'https://github.com/InnK-Addons/ElvUI-for-Sirus/wiki/performance-optimization' },
+	{ key = 'issues',		name = L["Report a bug"],		url = C.guideURL..'#support' },
+	{ key = 'wiki',			name = L["Reborn guide"],		url = C.guideURL },
+	{ key = 'master',		name = L["Download for Reborn"],	url = E.downloadURL },
+	{ key = 'changelog',	name = L["Changelog"],			url = E.repositoryURL..'/blob/reborn/CHANGELOG.md' },
+	{ key = 'customTexts',	name = L["Custom Texts"],		url = C.guideURL..'#custom-texts' },
+	{ key = 'paging',		name = L["Action Paging"],		url = C.guideURL..'#paging' },
+	{ key = 'performance',	name = L["Performance"],		url = C.guideURL..'#performance' },
 } do
 	E.Options.args.info.args.main.args[data.key] = ACH:Input(data.name, nil, index, nil, 255, function() return data.url end)
 	E.Options.args.info.args.main.args[data.key].focusSelect = true

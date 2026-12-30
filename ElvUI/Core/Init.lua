@@ -124,14 +124,14 @@ function E:ParseVersionString(addon)
 	major, minor, patch = tonumber(major), tonumber(minor) or 0, tonumber(patch) or 0
 	local value = tonumber(format('%.4f', major + minor / 100 + patch / 10000))
 
-	return value, format('%d.%02d.%02d%s', major, minor, patch, extra), extra ~= ''
+	return value, gsub(version, '^v', ''), extra ~= ''
 end
 
 function E:FormatVersion(value)
 	local major, minor, patch = format('%.4f', value or 0):match('^(%d+)%.(%d%d)(%d%d)$')
 	if not major then return tostring(value or 0) end
 
-	return format('%d.%02d.%02d', tonumber(major), tonumber(minor), tonumber(patch))
+	return format('%d.%02d.%d', tonumber(major), tonumber(minor), tonumber(patch))
 end
 
 do

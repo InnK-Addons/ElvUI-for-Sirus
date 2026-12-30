@@ -732,9 +732,9 @@ L["Displays the unit's percentage power without decimals"] = true
 L["Displays the unit's power as a percentage"] = true
 L["Displays the unit's special power as a deficit (Total Special Power - Current Special Power = -Deficit)"] = true
 L["Displays zzz, dead, ghost, offline"] = true
-L["ElvUI is five or more revisions out of date. You can download the newest version from https://github.com/accidev/ElvUI-Sirus-Reborn."] = true
-L["ElvUI is five or more revisions out of date. You can download the newest version from https://github.com/accidev/ElvUI-Sirus-Reborn/."] = true
-L["ElvUI is out of date. You can download the newest version from https://github.com/accidev/ElvUI-Sirus-Reborn."] = true
+L["ELVUI_REBORN_UPDATE"] = "A newer version of ElvUI for Reborn is available. Download it from %s"
+L["ELVUI_REBORN_UPDATE_NOTICE"] = "ElvUI is at least five versions out of date. Copy the link below to download the Reborn build."
+L["ELVUI_REBORN_SENDER"] = "|n|n%s is running version %s."
 L["Energy Regen"] = true
 L["Enhancements"] = true
 L["Equipment Sets"] = true

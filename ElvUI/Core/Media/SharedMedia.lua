@@ -226,13 +226,13 @@ AddMedia('emoji','Wink')
 AddMedia('emoji','ZZZ')
 
 AddMedia('logo','ElvBlue')
-AddMedia('logo','ElvGreen')
-AddMedia('logo','ElvOrange')
 AddMedia('logo','ElvPink')
-AddMedia('logo','ElvPurple')
-AddMedia('logo','ElvYellow')
 AddMedia('logo','ElvRed')
 AddMedia('logo','ElvSimpy')
+
+for _, logo in ipairs({'ElvGreen', 'ElvOrange', 'ElvPurple', 'ElvYellow'}) do
+	E.Media.ChatLogos[logo] = [[Interface\AddOns\!InnK-Libs\InnK\ChatIcons\]] .. logo
+end
 
 AddMedia('logo','Bathrobe')
 AddMedia('logo','Rainbow')

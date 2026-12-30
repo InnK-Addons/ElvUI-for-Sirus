@@ -1766,7 +1766,7 @@ L["Threshold (in seconds) before text is shown in the MM:SS format. Set to -1 to
 L["Threshold before text turns red and is in decimal form. Set to -1 for it to never turn red"] = true
 L["Threshold before the icon will fade out and back in. Set to -1 to disable."] = true
 L["Threshold Colors"] = true
-L["Ticket Tracker"] = true
+L["Report a bug"] = true
 L["Ticks"] = true
 L["Time Indicator Colors"] = true
 L["Time Options"] = true
@@ -2109,7 +2109,7 @@ L["Interruptable"] = true
 L["Mail Text"] = true
 L["Main Tanks / Main Assist"] = true
 L["Make the unitframe glow yellow when it is below this percent of health, it will glow red when the health value is half of this value."] = true
-L["Master Version"] = true
+L["Download for Reborn"] = true
 L["Match Frame Width"] = true
 L["Middle clicking the unit frame will cause your focus to match the unit."] = true
 L["Modulating Blend"] = true
@@ -2222,7 +2222,7 @@ L["Use the profile specific filter 'Buff Indicator (Profile)' instead of the glo
 L["Watch Frame"] = true
 L["What to attach the buff anchor frame to."] = true
 L["What to attach the debuff anchor frame to."] = true
-L["Wiki"] = true
+L["Reborn guide"] = true
 L["World State"] = true
 L["World Sub Zone"] = true
 L["World Zone Text"] = true

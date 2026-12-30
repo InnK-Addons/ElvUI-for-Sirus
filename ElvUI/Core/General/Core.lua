@@ -56,6 +56,8 @@ E.noop = function() end
 E.isMacClient = IsMacClient()
 E.title = format('%s%s|r', E.InfoColor, 'ElvUI')
 E.version, E.versionString = E:ParseVersionString('ElvUI')
+E.repositoryURL = 'https://github.com/InnK-Addons/ElvUI-for-Sirus'
+E.downloadURL = E.repositoryURL..'/releases/download/reborn-latest/ElvUI-reborn-latest.zip'
 E.myfaction, E.myLocalizedFaction = UnitFactionGroup('player')
 E.myLocalizedClass, E.myclass = UnitClass('player')
 E.myLocalizedRace, E.myrace = UnitRace('player')
@@ -895,10 +897,10 @@ do
 		E.UserList[E:StripMyRealm(sender)] = msg
 
 		if msg and (msg > ver) and not E.recievedOutOfDateMessage then -- you're outdated D:
-			E:Print(L["ElvUI is out of date. You can download the newest version from https://github.com/accidev/ElvUI-Sirus-Reborn."])
+			E:Print(format(L["ELVUI_REBORN_UPDATE"], E.downloadURL))
 
 			if msg and ((msg - ver) >= 0.05) and not inCombat then
-				E.PopupDialogs.ELVUI_UPDATE_AVAILABLE.text = L["ElvUI is five or more revisions out of date. You can download the newest version from https://github.com/accidev/ElvUI-Sirus-Reborn."]..format('|n|nSender %s : Version %s', sender, E:FormatVersion(msg))
+				E.PopupDialogs.ELVUI_UPDATE_AVAILABLE.text = L["ELVUI_REBORN_UPDATE_NOTICE"]..format(L["ELVUI_REBORN_SENDER"], sender, E:FormatVersion(msg))
 
 				E:StaticPopup_Show('ELVUI_UPDATE_AVAILABLE')
 			end

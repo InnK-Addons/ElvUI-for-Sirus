@@ -25,15 +25,18 @@ E.Status_Bugsack = {
 	BugSack = true
 }
 
+function E:IsElvUIOrDependency(name)
+	return E.Status_Addons[name] or name == '!InnK-Libs'
+end
+
 function E:AreOtherAddOnsEnabled()
 	local EP, addons, bugs, plugins = E.Libs.EP.plugins
 
-	local addon = E.Status_Addons
 	local bugsack = E.Status_Bugsack
 
 	for i = 1, GetNumAddOns() do
 		local name = GetAddOnInfo(i)
-		if not addon[name] and E:IsAddOnEnabled(name) then
+		if not E:IsElvUIOrDependency(name) and E:IsAddOnEnabled(name) then
 			if EP[name] then
 				plugins = true
 			elseif bugsack[name] then

@@ -49,12 +49,11 @@ end
 function E:LuaError(msg)
 	local switch = lower(msg)
 	if switch == 'on' or switch == '1' then
-		local addon = E.Status_Addons
 		local bugsack = E.Status_Bugsack
 
 		for i = 1, GetNumAddOns() do
 			local name = GetAddOnInfo(i)
-			if (not addon[name] and (switch == '1' or not bugsack[name])) and E:IsAddOnEnabled(name) then
+			if not E:IsElvUIOrDependency(name) and (switch == '1' or not bugsack[name]) and E:IsAddOnEnabled(name) then
 				DisableAddOn(name, E.myname)
 				ElvDB.DisabledAddOns[name] = i
 			end

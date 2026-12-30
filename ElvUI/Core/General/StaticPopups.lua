@@ -36,7 +36,7 @@ local YES, NO, OKAY, CANCEL, ACCEPT, DECLINE = YES, NO, OKAY, CANCEL, ACCEPT, DE
 
 -- GLOBALS: ElvUIBindPopupWindowCheckButton
 
-local DOWNLOAD_URL = 'https://github.com/accidev/ElvUI-Sirus-Reborn'
+local DOWNLOAD_URL = E.downloadURL
 local FALLBACK_COLOR = { 1, 1, 1, 1 }
 
 E.PopupDialogs = {}
@@ -44,7 +44,7 @@ E.StaticPopup_DisplayedFrames = {}
 E.MAX_STATIC_POPUPS = 4
 
 E.PopupDialogs.ELVUI_UPDATE_AVAILABLE = {
-	text = L["ElvUI is five or more revisions out of date. You can download the newest version from https://github.com/accidev/ElvUI-Sirus-Reborn/."],
+	text = L["ELVUI_REBORN_UPDATE_NOTICE"],
 	hasEditBox = 1,
 	OnShow = function(self)
 		self.editBox:SetAutoFocus(false)

@@ -11,7 +11,7 @@
 -- @release $Id$
 local CallbackHandler = LibStub("CallbackHandler-1.0")
 
-local MAJOR, MINOR = "AceConfigRegistry-3.0-ElvUI", 24
+local MAJOR, MINOR = "AceConfigRegistry-3.0-ElvUI", 25
 local AceConfigRegistry = LibStub:NewLibrary(MAJOR, MINOR)
 
 if not AceConfigRegistry then return end
@@ -211,7 +211,7 @@ local function validateKey(k,errlvl,...)
 	if type(k)~="string" then
 		err("["..tostring(k).."] - key is not a string", errlvl,...)
 	end
-	if strfind(k, "[%c\127]") then
+	if strfind(k, "[%z\001-\031\127]") then
 		err("["..tostring(k).."] - key name contained control characters", errlvl,...)
 	end
 end
