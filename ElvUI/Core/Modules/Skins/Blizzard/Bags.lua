@@ -201,12 +201,38 @@ S:AddCallback("Skin_Bags", function()
 		AnchorUtil.GridLayout(items, self:GetInitialItemAnchor(), AnchorUtil.CreateGridLayout(GridLayoutMixin.Direction.BottomRightToTopLeft, BAG_COLUMNS, BAG_SPACING, BAG_SPACING))
 	end
 
+	local expiration = _G.BagExpirationItemButton
+	local function UpdateBagTitle(button)
+		local bag = button:GetParent()
+		if bag and bag.backdrop and bag.TitleText and bag.CloseButton then
+			local offset = button:IsShown() and -button:GetWidth() or -2
+			bag.TitleText:Point("RIGHT", bag.CloseButton, "LEFT", offset, 0)
+		end
+	end
+
+	if expiration then
+		expiration:HookScript("OnShow", UpdateBagTitle)
+		expiration:HookScript("OnHide", UpdateBagTitle)
+	end
+
 	local function AnchorSearchBox(self)
 		local searchBox = _G.BagItemSearchBox
 		if searchBox and searchBox.anchorBag == self then
 			searchBox:ClearAllPoints()
 			searchBox:Point("TOPLEFT", self, "TOPLEFT", 10, -44)
-			searchBox:Width(BAG_WIDTH - 44)
+
+			local sortButton = _G.BagItemAutoSortButton
+			if sortButton and sortButton:GetParent() == self and sortButton:IsShown() then
+				sortButton:ClearAllPoints()
+				sortButton:Point("TOPRIGHT", self, "TOPRIGHT", -9, -40)
+				searchBox:Point("TOPRIGHT", sortButton, "TOPLEFT", -8, -4)
+			else
+				searchBox:Width(BAG_WIDTH - 44)
+			end
+
+			if expiration and expiration:GetParent() == self then
+				UpdateBagTitle(expiration)
+			end
 		end
 	end
 

@@ -60,7 +60,7 @@ local function friendlyIsInRange(unit)
 		unit = getUnit(unit) -- swap the unit with `raid#` or `party#` when its NOT `player`, UnitIsUnit is true, and its not using `raid#` or `party#` already
 	end
 
-	if UnitInRange(unit) == 1 then
+	if UnitInRange(unit) then
 		return true -- blizz checked and said the unit is within 38 yards
 	end
 

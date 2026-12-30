@@ -117,7 +117,7 @@ local function QueueStatusRepinButton(button)
 	local _, relTo = button:GetPoint()
 	if relTo ~= M.QueueStatus then
 		button:ClearAllPoints()
-		button:SetPoint('CENTER')
+		button:SetPoint('CENTER', M.QueueStatus)
 	end
 
 	repinning = nil
@@ -139,7 +139,11 @@ function M:HandleQueueStatus(creation)
 
 	if creation then
 		queueButton:SetParent(M.QueueStatus)
-		queueButton:SetPoint('CENTER')
+		queueButton:ClearAllPoints()
+		queueButton:SetPoint('CENTER', M.QueueStatus)
+		if queueButton.UpdateSystemSettingSize then
+			E:LockMethod(queueButton, 'SetScale', 1)
+		end
 
 		hooksecurefunc(queueButton, 'SetParent', QueueStatusRepinButton)
 		hooksecurefunc(queueButton, 'SetPoint', QueueStatusRepinButton)

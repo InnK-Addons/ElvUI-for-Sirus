@@ -42,7 +42,7 @@ local function GetAngle(unit1, unit2)
 end
 
 local function UpdateElement(element, unit)
-	if not unit or UnitIsUnit(unit, "player") or not UnitIsConnected(unit) or not (UnitInParty(unit) or UnitInRaid(unit)) or (element.outOfRange and UnitInRange(unit) == 1) then
+	if not unit or UnitIsUnit(unit, "player") or not UnitIsConnected(unit) or not (UnitInParty(unit) or UnitInRaid(unit)) or (element.outOfRange and UnitInRange(unit)) then
 		element:Hide()
 	else
 		local angle = GetAngle("player", unit)

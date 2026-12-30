@@ -191,20 +191,24 @@ local function StackItemCount(count)
 	end
 end
 
+local COMPLETE_SUFFIX = " ("..COMPLETE..")"
+
+local function ColorObjective(objective)
+	if not objective or not objective:IsShown() then return end
+
+	local text = objective:GetText()
+	if text and text:sub(-#COMPLETE_SUFFIX) == COMPLETE_SUFFIX then
+		ColorGold(objective)
+	else
+		ColorGrey(objective)
+	end
+end
+
 local function ColorObjectives()
 	for i = 1, MAX_OBJECTIVES do
-		local objective = _G["QuestInfoObjective"..i]
-
-		if objective and objective:IsShown() then
-			local r = objective:GetTextColor()
-
-			if r > 0.15 and r < 0.3 then
-				ColorGold(objective)
-			elseif r < 0.1 then
-				ColorGrey(objective)
-			end
-		end
+		ColorObjective(_G["QuestInfoObjective"..i])
 	end
+	ColorObjective(QuestInfoSpellObjectiveLearnLabel)
 end
 
 local function ColorRequiredItems()

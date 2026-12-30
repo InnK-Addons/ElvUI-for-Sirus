@@ -204,11 +204,24 @@ local function SkinDialog(dialog)
 	end
 end
 
-local function LoadSkin()
-	if not E.private.skins.blizzard.enable or not E.private.skins.blizzard.editMode then return end
+local function HideOwnedPreview(account, key, mover)
+	local checkButton = account and account.settingsCheckButtons and account.settingsCheckButtons[key]
+	if not checkButton or not checkButton.Button or not E:GetMoverHolder(mover) then return end
 
+	checkButton.shouldHide = true
+	checkButton:Hide()
+	E:LockMethod(checkButton.Button, "SetChecked", false)
+end
+
+local function LoadSkin()
 	local manager = _G.EditModeManagerFrame
 	if not manager then return end
+
+	local account = manager.AccountSettings
+	HideOwnedPreview(account, "GroupFinder", "QueueStatusMover")
+	HideOwnedPreview(account, "LootFrame", "LootFrameMover")
+
+	if not E.private.skins.blizzard.enable or not E.private.skins.blizzard.editMode then return end
 
 	manager:SetTemplate("Transparent")
 	if manager.Border then manager.Border:StripTextures() end
@@ -224,7 +237,6 @@ local function LoadSkin()
 	HandleDialogButton(manager.SaveChangesButton)
 	HandleDialogButton(manager.RevertAllChangesButton)
 
-	local account = manager.AccountSettings
 	local container = account and account.SettingsContainer
 	if container then
 		if container.BorderArt then container.BorderArt:StripTextures() end

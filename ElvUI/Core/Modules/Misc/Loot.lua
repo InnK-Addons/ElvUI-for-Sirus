@@ -192,6 +192,8 @@ local function RefreshLoot(_, event)
 end
 
 local function PositionLoot()
+	if frame.ApplySystemAnchor then E:UnlockPoints(frame) end
+
 	if _G.GetCVar('lootUnderMouse') == '1' then
 		E:DisableMover('LootFrameMover')
 		local x, y = _G.GetCursorPosition()
@@ -203,6 +205,8 @@ local function PositionLoot()
 		frame:ClearAllPoints()
 		frame:SetPoint('TOPLEFT', holder)
 	end
+
+	if frame.ApplySystemAnchor and frame:IsShown() then E:LockPoints(frame) end
 
 	local title = _G.LOOT
 	if _G.IsFishingLoot() then
@@ -268,6 +272,7 @@ function M:LoadLoot()
 		end
 	end)
 	frame:HookScript('OnHide', function()
+		if frame.ApplySystemAnchor then E:UnlockPoints(frame) end
 		expanded = nil
 		for i = nativeCount + 1, #buttons do
 			buttons[i]:Hide()

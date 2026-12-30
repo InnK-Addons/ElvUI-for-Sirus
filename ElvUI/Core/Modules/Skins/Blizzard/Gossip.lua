@@ -38,9 +38,11 @@ local function Gossip_SetText(button, text)
 	end
 end
 
-local function ItemTextPage_SetTextColor(pageText, r, g, b)
-	if r ~= 1 or g ~= 1 or b ~= 1 then
-		pageText:SetTextColor(1, 1, 1)
+local function ItemTextPage_SetTextColor(pageText, tag, r, g, b)
+	if type(tag) ~= "string" then
+		Gossip_SetTextColor(pageText, tag, r, g)
+	elseif r ~= 1 or g ~= 1 or b ~= 1 then
+		pageText:SetTextColor(tag, 1, 1, 1)
 	end
 end
 
@@ -74,6 +76,7 @@ local function LoadSkin()
 	GossipFrameGreetingPanel:StripTextures()
 
 	GossipGreetingText:SetTextColor(1, 1, 1)
+	hooksecurefunc(GossipGreetingText, "SetTextColor", Gossip_SetTextColor)
 
 	S:HandleSirusScrollFrame(GossipGreetingScrollFrame)
 
