@@ -282,19 +282,23 @@ S:AddCallback("Skin_Bags", function()
 	end
 
 	hooksecurefunc("UpdateContainerFrameAnchors", function()
-		local previous, columnStart
+		local screenTop = _G.UIParent:GetTop() * _G.UIParent:GetEffectiveScale()
+		local previous, columnStart, inColumn
 
 		for index, frame in ipairs(ContainerFrameSettingsManager:GetBagsShown()) do
 			if index == 1 then
-				columnStart = frame
+				columnStart, inColumn = frame, 1
 			else
+				local top = previous:GetTop()
+				local fits = top and top * previous:GetEffectiveScale() + frame:GetHeight() * frame:GetEffectiveScale() <= screenTop
 				frame:ClearAllPoints()
 
-				if (index - 1) % BAGS_PER_COLUMN == 0 then
+				if inColumn >= BAGS_PER_COLUMN or not fits then
 					frame:Point("BOTTOMRIGHT", columnStart, "BOTTOMLEFT", 4, 0)
-					columnStart = frame
+					columnStart, inColumn = frame, 1
 				else
 					frame:Point("BOTTOMRIGHT", previous, "TOPRIGHT", 0, -2)
+					inColumn = inColumn + 1
 				end
 			end
 

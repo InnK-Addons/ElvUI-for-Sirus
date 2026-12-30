@@ -208,7 +208,7 @@ local function HideOwnedPreview(account, key, mover)
 	local checkButton = account and account.settingsCheckButtons and account.settingsCheckButtons[key]
 	if not checkButton or not checkButton.Button or not E:GetMoverHolder(mover) then return end
 
-	checkButton.shouldHide = true
+	checkButton:HookScript("OnShow", function(self) self:Hide() end)
 	checkButton:Hide()
 	E:LockMethod(checkButton.Button, "SetChecked", false)
 end
