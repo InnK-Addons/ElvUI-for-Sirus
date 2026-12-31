@@ -72,7 +72,7 @@ G.datatexts = {
 		Speed = { Label = '', NoLabel = false, decimalLength = 1 },
 		Stamina = { Label = '', NoLabel = false },
 		Strength = { Label = '', NoLabel = false },
-		System = { NoLabel = false, ShowOthers = true, showTooltip = true },
+		System = { NoLabel = false, ShowOthers = true, showTooltip = true, latency = 'HOME' },
 		Time = { date = false, time24 = _G.GetCVar('portal') ~= 'en', localTime = true, flashInvite = true },
 		Dodge = { decimalLength = 1 },
 		Parry = { decimalLength = 1 },

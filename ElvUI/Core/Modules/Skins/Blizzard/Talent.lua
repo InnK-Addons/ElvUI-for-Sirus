@@ -659,6 +659,15 @@ S:AddCallbackForAddon("Blizzard_GlyphUI", "Skin_Glyph", function()
 		header.name:FontTemplate()
 	end
 
+	local clearInfo = GlyphFrame.clearInfo
+	if clearInfo and clearInfo.icon then
+		S:HandleIcon(clearInfo.icon, true)
+		hooksecurefunc("GlyphFrame_Update", function()
+			local name = clearInfo.name:GetText()
+			clearInfo.icon.backdrop:SetShown(name and name ~= "")
+		end)
+	end
+
 	S:HandleEditBox(GlyphFrameSearchBox)
 	S:HandleDropDownBox(GlyphFrameFilterDropDown, 220)
 	S:HandleSirusScrollBar(GlyphFrameScrollFrameScrollBar)

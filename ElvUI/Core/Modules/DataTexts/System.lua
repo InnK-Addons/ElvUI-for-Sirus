@@ -31,7 +31,7 @@ local statusColors = {
 }
 
 local enteredFrame, db = false
-local homeLatencyString = '%d ms'
+local milliseconds = '%d '..(_G.MILLISECONDS_ABBR or 'ms')
 local kiloByteString = '%d kb'
 local megaByteString = '%.2f mb'
 local profilingString = '%s%s|r |cffffffff/|r %s%s|r'
@@ -46,6 +46,10 @@ local CombineAddOns = {
 	['RaiderIO'] = '^RaiderIO',
 	['BigWigs'] = '^BigWigs',
 }
+
+local function formatLatency(ping)
+	return ping and ping > 0 and format(milliseconds, ping) or _G.UNAVAILABLE
+end
 
 local function formatMem(memory)
 	if memory >= 1024 then
@@ -92,7 +96,7 @@ local function displayData(data, totalMEM, totalCPU)
 	if cpu then
 		local memRed, cpuRed = mem / totalMEM, cpu / totalCPU
 		local memGreen, cpuGreen = (1 - memRed) + .5, (1 - cpuRed) + .5
-		DT.tooltip:AddDoubleLine(name, format(profilingString, E:RGBToHex(memRed, memGreen, 0), formatMem(mem), E:RGBToHex(cpuRed, cpuGreen, 0), format(homeLatencyString, cpu)), 1, 1, 1)
+		DT.tooltip:AddDoubleLine(name, format(profilingString, E:RGBToHex(memRed, memGreen, 0), formatMem(mem), E:RGBToHex(cpuRed, cpuGreen, 0), format(milliseconds, cpu)), 1, 1, 1)
 	else
 		local red = mem / totalMEM
 		local green = (1 - red) + .5
@@ -120,8 +124,9 @@ local function OnEnter(_, slow)
 		DT.tooltip:AddLine(' ')
 	end
 
-	local _, _, worldPing = GetNetStats()
-	DT.tooltip:AddDoubleLine(L["World Latency:"], format(homeLatencyString, worldPing), .69, .31, .31, .84, .75, .65)
+	local _, _, home, world = GetNetStats()
+	DT.tooltip:AddDoubleLine(L["Home Latency:"], formatLatency(home), .69, .31, .31, .84, .75, .65)
+	DT.tooltip:AddDoubleLine(L["World Latency:"], formatLatency(world), .69, .31, .31, .84, .75, .65)
 
 	if (slow == 1 or not slow) and not InCombatLockdown() then
 		UpdateAddOnMemoryUsage()
@@ -164,7 +169,7 @@ local function OnEnter(_, slow)
 		DT.tooltip:AddDoubleLine(L["AddOn Memory:"], formatMem(totalMEM), .69, .31, .31, .84, .75, .65)
 
 		if cpuProfiling then
-			DT.tooltip:AddDoubleLine(L["Total CPU:"], format(homeLatencyString, totalCPU), .69, .31, .31, .84, .75, .65)
+			DT.tooltip:AddDoubleLine(L["Total CPU:"], format(milliseconds, totalCPU), .69, .31, .31, .84, .75, .65)
 		end
 	end
 
@@ -270,10 +275,14 @@ local function OnUpdate(self, elapsed)
 	else
 		wait = 0
 
-		local _, _, worldPing = GetNetStats()
+		local _, _, ping, world = GetNetStats()
+		if db.latency == 'WORLD' then ping = world end
 		local fps = E.FPS.rate or 0
+		local available = ping and ping > 0
+		local color = available and statusColor(nil, ping) or '|cffaaaaaa'
+		local label = db.NoLabel and '%s%d|r | %s%s|r' or 'FPS: %s%d|r MS: %s%s|r'
 
-		self.text:SetFormattedText(db.NoLabel and '%s%d|r | %s%d|r' or 'FPS: %s%d|r MS: %s%d|r', statusColor(fps), fps, statusColor(nil, worldPing), worldPing)
+		self.text:SetFormattedText(label, statusColor(fps), fps, color, available and ping or '—')
 
 		if not enteredFrame then
 			return
@@ -292,9 +301,8 @@ local function OnUpdate(self, elapsed)
 end
 
 local function ApplySettings(self)
-	if not db then
-		db = E.global.datatexts.settings[self.name]
-	end
+	db = E.global.datatexts.settings[self.name]
+	wait = 1
 end
 
 DT:RegisterDatatext('System', nil, 'MODIFIER_STATE_CHANGED', OnEvent, OnUpdate, OnClick, OnEnter, OnLeave, L["System"], nil, ApplySettings)

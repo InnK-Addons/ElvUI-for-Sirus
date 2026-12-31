@@ -69,6 +69,50 @@ S:AddCallback('Skin_GameMenu', function()
 	end
 end)
 
+local function UpdateMenuLatency(button)
+	local tooltip = _G.GameTooltip
+	if button ~= _G.MainMenuMicroButton or tooltip:IsForbidden() or not tooltip:IsOwned(button) then return end
+
+	local _, _, home, world = _G.GetNetStats()
+	if not home or not world or (home > 0 and world > 0) then return end
+
+	local text = _G.MAINMENUBAR_LATENCY_LABEL:format(home, world)
+	local display, changed = text:gsub('\n0 '.._G.MILLISECONDS_ABBR, '\n'.._G.UNAVAILABLE)
+	if changed == 0 then return end
+
+	for i = 2, tooltip:NumLines() do
+		local line = _G['GameTooltipTextLeft'..i]
+		if line and line:GetText() == text then
+			line:SetText(display)
+			break
+		end
+	end
+end
+
+local function SkinMenuCheckbox(_, button)
+	if not button or button:IsForbidden() then return end
+	local box, check = button.leftTexture1, button.leftTexture2
+	if not box or box:GetAtlas() ~= 'common-dropdown-ticksquare' then return end
+
+	box:SetTexture(unpack(E.media.bordercolor))
+	box:SetTexCoord(0, 1, 0, 1)
+
+	local inset = E:PixelSize(1, button)
+	local fill = S.db.checkBoxSkin and check or button:AttachTexture()
+	fill:ClearAllPoints()
+	fill:SetPoint('TOPLEFT', box, 'TOPLEFT', inset, -inset)
+	fill:SetPoint('BOTTOMRIGHT', box, 'BOTTOMRIGHT', -inset, inset)
+	fill:SetDrawLayer('ARTWORK', 1)
+	fill:SetTexCoord(0, 1, 0, 1)
+	if fill == check then
+		fill:SetTexture(E.media.normTex)
+		fill:SetVertexColor(unpack(E.media.rgbvaluecolor))
+	else
+		fill:SetTexture(unpack(E.media.backdropcolor))
+		if check then check:SetDrawLayer('ARTWORK', 2) end
+	end
+end
+
 local function SkinTrackingMenu(menu)
 	if menu:IsForbidden() then return end
 
@@ -198,6 +242,14 @@ S:AddCallback('Skin_Misc', function()
 	end
 
 	S:SkinDropDownMenu('DropDownList')
+
+	if _G.MainMenuBarPerformanceBarFrame_OnEnter then
+		hooksecurefunc('MainMenuBarPerformanceBarFrame_OnEnter', UpdateMenuLatency)
+	end
+
+	if _G.MenuVariants and _G.MenuVariants.CreateCheckbox then
+		hooksecurefunc(_G.MenuVariants, 'CreateCheckbox', SkinMenuCheckbox)
+	end
 
 	if _G.Menu and _G.Menu.ModifyMenu then
 		_G.Menu.ModifyMenu('MENU_MINIMAP_TRACKING', function(_, root)
