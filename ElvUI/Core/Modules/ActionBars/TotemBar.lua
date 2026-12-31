@@ -235,7 +235,7 @@ function AB:PositionAndSizeTotemBar()
 
 	local summonButton = _G.MultiCastSummonSpellButton
 	summonButton:ClearAllPoints()
-	summonButton:Point('BOTTOMLEFT')
+	summonButton:Point('BOTTOMLEFT', bar, 'BOTTOMLEFT')
 	summonButton:Size(buttonWidth, buttonHeight)
 
 	for i = 1, numActiveSlots do
@@ -253,6 +253,12 @@ function AB:PositionAndSizeTotemBar()
 			button:Point('LEFT', summonButton, 'RIGHT', buttonSpacing, 0)
 		else
 			button:Point('LEFT', lastButton, 'RIGHT', buttonSpacing, 0)
+		end
+	end
+
+	if AB.NeedsPositionAndSizeTotemBar then
+		for i = 1, 12 do
+			AB:MultiCastActionButton_Update(_G['MultiCastActionButton'..i])
 		end
 	end
 
@@ -300,7 +306,7 @@ function AB:MultiCastRecallSpellButton_Update(button)
 	local activeSlots = _G.MultiCastActionBarFrame.numActiveSlots
 	if button and activeSlots and activeSlots > 0 then
 		button:ClearAllPoints()
-		button:Point('LEFT', _G['MultiCastSlotButton'..activeSlots], 'RIGHT', AB.db.totemBar.spacing, 0)
+		button:Point('TOPLEFT', _G['MultiCastSlotButton'..activeSlots], 'TOPRIGHT', AB.db.totemBar.spacing, 0)
 	end
 end
 
@@ -365,7 +371,10 @@ function AB:CreateTotemBar()
 	barFrame:EnableMouse(false)
 
 	local buttonHolder = CreateFrame('Frame', nil, barFrame)
-	buttonHolder:SetAllPoints(bar)
+	local nativeInset = 3
+	buttonHolder:SetPoint('TOPLEFT', bar, 'TOPLEFT')
+	buttonHolder:SetPoint('BOTTOMRIGHT', bar, 'BOTTOMRIGHT', 0, -nativeInset)
+	buttonHolder:SetHitRectInsets(0, 0, 0, nativeInset)
 	buttonHolder:SetFrameLevel(0)
 	buttonHolder:EnableMouse(true)
 

@@ -1102,6 +1102,17 @@ local function GetOptionsTable_Portrait(updateFunc, groupName, numUnits)
 	}
 
 	if groupName == "player" or groupName == "target" then
+		config.args.overlayScale = {
+			order = 7.5,
+			type = "range",
+			name = L["3D Portrait Scale"],
+			desc = L["At 0%, the portrait stretches across the bar. At 100%, the portrait matches the height of the health bar. Lower the value to zoom out."],
+			min = 0, max = 2, step = 0.05, isPercent = true,
+			disabled = function()
+				local db = E.db.unitframe.units[groupName]
+				return not db.portrait.enable or db.portrait.style ~= "3D" or not (db.portrait.overlay or db.orientation == "MIDDLE")
+			end
+		}
 		local function detachDisabled()
 			local db = E.db.unitframe.units[groupName]
 			return not db.portrait.enable or db.portrait.overlay or db.orientation == "MIDDLE"

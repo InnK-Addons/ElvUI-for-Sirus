@@ -3,7 +3,7 @@ local M = E:GetModule('Misc')
 local CH = E:GetModule('Chat')
 local LSM = E.Libs.LSM
 
-local select, unpack, ipairs, min, max = select, unpack, ipairs, min, max
+local select, unpack, min, max = select, unpack, min, max
 local format = format
 local strmatch, strlower, gmatch, gsub = strmatch, strlower, gmatch, gsub
 
@@ -11,7 +11,7 @@ local CreateFrame = CreateFrame
 local PRIEST_COLOR = RAID_CLASS_COLORS.PRIEST
 local UIParent = UIParent
 local WorldFrame = WorldFrame
-local GetAllChatBubbles = C_ChatBubbles and C_ChatBubbles.GetAllChatBubbles
+local GetAllChatBubbles = _G.C_ChatBubbles and _G.C_ChatBubbles.GetAllChatBubbles
 local GetTime = GetTime
 
 -- [SIRUS] Keep only recent message owners; chat text is not a permanent identity.
@@ -27,25 +27,7 @@ local function ReplaceIconTags(value)
     end
 end
 
-function M:UpdateBubbleBorder()
-    if E.private.general.chatBubbles == 'disabled' then return end
-    local holder = self
-    local str = holder and holder.text
-    if not str then return end
-
-    local option = E.private.general.chatBubbles
-    if option == 'backdrop' then
-        holder:SetBackdropBorderColor(str:GetTextColor())
-    elseif option == 'backdrop_noborder' then
-        holder:SetBackdropBorderColor(0,0,0,0)
-    end
-
-    local name = self.Name and self.Name:GetText()
-    if name then self.Name:SetText() end
-
-    local text = str:GetText()
-    if not text then return end
-
+local function FormatBubbleText(str, text)
     local rebuiltString
     if E.private.chat.enable and E.private.general.classColorMentionsSpeech then
         local isFirstWord
@@ -79,17 +61,61 @@ function M:UpdateBubbleBorder()
     if rebuiltString ~= text then
         str:SetText(E:RemoveExtraSpaces(rebuiltString))
     end
+end
 
-    local halfWidth = min(str:GetStringWidth(), str:GetWidth()) * 0.5 + BUBBLE_PADDING
-    self:ClearAllPoints()
-    self:SetPoint('TOPLEFT', str, 'TOP', -halfWidth, BUBBLE_PADDING)
-    self:SetPoint('BOTTOMRIGHT', str, 'BOTTOM', halfWidth, -BUBBLE_PADDING)
+local function SizeBubbleName(frame)
+    frame.Name:SetWidth(max(frame:GetWidth() - 10, frame.Name:GetStringWidth()))
+end
 
-    if E.private.general.chatBubbleName then
-        local message = messageCache[text]
-        if message and GetTime() - message.time <= MESSAGE_TTL then
-            M:AddChatBubbleName(self, message.guid, message.sender)
+local function RefreshBubble(frame, force)
+    local str = frame.text
+    local text = str:GetText()
+    if text ~= frame.elvBubbleText then
+        frame.elvBubbleSource = text
+        if text then FormatBubbleText(str, text) end
+        frame.elvBubbleText = str:GetText()
+    end
+
+    local db = E.private.general
+    if db.chatBubbles == 'backdrop' then
+        local r, g, b, a = str:GetTextColor()
+        if force or frame.elvBubbleR ~= r or frame.elvBubbleG ~= g or frame.elvBubbleB ~= b or frame.elvBubbleA ~= a then
+            frame.elvBubbleR, frame.elvBubbleG, frame.elvBubbleB, frame.elvBubbleA = r, g, b, a
+            if frame.elvBubbleBorder then
+                frame.elvBubbleBorder:SetTexture(r, g, b, a or 1)
+            else
+                frame:SetBackdropBorderColor(r, g, b, a or 1)
+            end
         end
+    end
+
+    local halfWidth = text and min(str:GetStringWidth(), str:GetWidth()) * 0.5 + BUBBLE_PADDING
+    local resized = halfWidth and (force or frame.elvBubbleHalfWidth ~= halfWidth)
+    if resized then
+        frame.elvBubbleHalfWidth = halfWidth
+        frame:ClearAllPoints()
+        frame:SetPoint('TOPLEFT', str, 'TOP', -halfWidth, BUBBLE_PADDING)
+        frame:SetPoint('BOTTOMRIGHT', str, 'BOTTOM', halfWidth, -BUBBLE_PADDING)
+    end
+
+    if not frame.String and db.chatBubbleName then return end
+    local message = db.chatBubbleName and messageCache[frame.elvBubbleSource]
+    if message and GetTime() - message.time > MESSAGE_TTL then message = nil end
+    if force or frame.elvBubbleMessage ~= message then
+        frame.elvBubbleMessage = message
+        if message and message.sender then
+            M:AddChatBubbleName(frame, message.guid, message.sender)
+        elseif frame.Name:GetText() then
+            frame.Name:SetText()
+        end
+    elseif resized and frame.Name:GetText() then
+        SizeBubbleName(frame)
+    end
+end
+
+function M:UpdateBubbleBorder()
+    if E.private.general.chatBubbles ~= 'disabled' and not self:IsForbidden() and self.text then
+        RefreshBubble(self, true)
     end
 end
 
@@ -103,7 +129,19 @@ function M:AddChatBubbleName(chatBubble, guid, name)
     end
 
     chatBubble.Name:SetFormattedText('|c%s%s|r', color.colorStr, name)
-    chatBubble.Name:SetWidth(max(chatBubble:GetWidth()-10, chatBubble.Name:GetStringWidth()))
+    SizeBubbleName(chatBubble)
+end
+
+local function PrepareBubbleRegions(frame, ...)
+    frame.text = frame.String or frame.text
+    for i = 1, select('#', ...) do
+        local region = select(i, ...)
+        if region:IsObjectType('Texture') then
+            region:SetTexture(nil)
+        elseif not frame.text and region:IsObjectType('FontString') then
+            frame.text = region
+        end
+    end
 end
 
 local function SetFontTemplate(name, db)
@@ -119,15 +157,7 @@ end
 local yOffset --Value set in M:LoadChatBubbles()
 function M:SkinBubble(frame)
     local db, mult, bubbleType = E.private.general, E.mult * UIParent:GetScale(), E.private.general.chatBubbles
-    local r, g, b
-
-    for _, region in ipairs({frame:GetRegions()}) do
-        if region:IsObjectType('Texture') then
-            region:SetTexture(nil)
-        elseif region:IsObjectType('FontString') then
-            frame.text, r, g, b = region, region:GetTextColor()
-        end
-    end
+    PrepareBubbleRegions(frame, frame:GetRegions())
 
 	if not frame.Name then
 		local name = frame:CreateFontString(nil, 'BORDER')
@@ -159,7 +189,7 @@ function M:SkinBubble(frame)
 			local border = frame:CreateTexture(nil, 'BORDER')
 			border:SetPoint('TOPLEFT', -mult * 2, mult * 2)
 			border:SetPoint('BOTTOMRIGHT', mult * 2, -mult * 2)
-			border:SetTexture(r, g, b)
+			frame.elvBubbleBorder = border
 
 			local backdrop = frame:CreateTexture(nil, 'BACKGROUND')
 			backdrop:SetPoint('TOPLEFT', border, -mult, mult)
@@ -193,6 +223,7 @@ end
 local function ChatBubble_OnEvent(self, event, msg, sender, _, _, _, _, _, _, _, _, _, guid)
     if E.private.general.chatBubbles == 'disabled' then return end
 
+    if not self:IsShown() then self.worldScanDelay = 0 end
     self.scanFrames = 10
     self:Show()
 
@@ -207,32 +238,40 @@ local function ChatBubble_OnEvent(self, event, msg, sender, _, _, _, _, _, _, _,
     messageIndex = messageIndex % MESSAGE_LIMIT + 1
 end
 
-local function StyleBubbles(checkChildren, ...)
+local function StyleBubbles(depth, ...)
     for i = 1, select('#', ...) do
         local frame = select(i, ...)
-        if not frame:IsForbidden() and not frame.isSkinnedElvUI then
+        if not frame:IsForbidden() and frame:IsShown() then
             if M:IsChatBubble(frame) then
-                M:SkinBubble(frame)
-            elseif checkChildren then
-                StyleBubbles(false, frame:GetChildren())
+                if frame.isSkinnedElvUI then
+                    RefreshBubble(frame)
+                else
+                    M:SkinBubble(frame)
+                end
+            elseif depth > 0 then
+                StyleBubbles(depth - 1, frame:GetChildren())
             end
         end
     end
 end
 
-local function ChatBubble_OnUpdate()
+local function ChatBubble_OnUpdate(scanWorld)
     if E.private.general.chatBubbles == 'disabled' then return end
 
     local bubbles = GetAllChatBubbles and GetAllChatBubbles(false)
     if bubbles and #bubbles > 0 then
-        StyleBubbles(true, unpack(bubbles))
-    elseif not bubbles or M.BubbleFrame:IsShown() then
-        StyleBubbles(false, WorldFrame:GetChildren())
+        StyleBubbles(2, unpack(bubbles))
+    elseif scanWorld then
+        StyleBubbles(1, WorldFrame:GetChildren())
+    elseif not bubbles and not M.BubbleFrame:IsShown() then
+        StyleBubbles(0, WorldFrame:GetChildren())
     end
 end
 
 local function ChatBubble_OnFrame(self)
-    ChatBubble_OnUpdate()
+    local scanWorld = self.worldScanDelay == 0 or self.scanFrames == 1
+    self.worldScanDelay = scanWorld and 4 or self.worldScanDelay - 1
+    ChatBubble_OnUpdate(scanWorld)
     self.scanFrames = self.scanFrames - 1
     if self.scanFrames <= 0 then self:Hide() end
 end
@@ -269,7 +308,7 @@ function M:LoadChatBubbles()
     M.BubbleFrame:Hide()
     local timer
     timer = M:ScheduleRepeatingTimer(function()
-        if M.BubbleTimer == timer then ChatBubble_OnUpdate() end
+        if M.BubbleTimer == timer and not M.BubbleFrame:IsShown() then ChatBubble_OnUpdate() end
     end, 0.1)
     M.BubbleTimer = timer
 end

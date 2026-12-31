@@ -109,8 +109,13 @@ Fonts.blizzard.args.blizzardFontSize = ACH:Toggle(L["Blizzard Font Size"], L["Fo
 Fonts.blizzard.args.noFontScale = ACH:Toggle(L["No Font Scale"], L["Dont scale by Font Size as base."], 3, nil, nil, nil, nil, function(info, value) E.private.general[info[#info]] = value E:UpdateBlizzardFonts() end, function() return not E.private.general.replaceBlizzFonts end)
 Fonts.blizzard.inline = true
 
-Fonts.combat = ACH:Group('', nil, 13, nil, function(info) return E.private.general[info[#info]] end, function(info, value) E.private.general[info[#info]] = value E.ShowPopup = true end)
-Fonts.combat.args.dmgfont = ACH:SharedMediaFont(L["Combat Font"], L["The font that combat text will use. |cffFF3333WARNING: This requires a game restart or re-log for this change to take effect.|r"], 1, nil, nil, nil, function() return not E.private.general.replaceCombatFont end)
+Fonts.combat = ACH:Group('', nil, 13, nil, function(info) return E.private.general[info[#info]] end, function(info, value)
+	local key = info[#info]
+	E.private.general[key] = value
+	E:UpdateMedia('font')
+	if key ~= 'replaceCombatText' and not _G.GetCVarBool('worldTextEnableNew') then E.ShowPopup = true end
+end)
+Fonts.combat.args.dmgfont = ACH:SharedMediaFont(L["Combat Font"], L["New damage numbers use this font immediately in Enhanced Floating Combat Text mode. In classic mode, log in again. Enable Replace Text on Me for incoming damage and ability procs."], 1, nil, nil, nil, function() return not E.private.general.replaceCombatFont end)
 Fonts.combat.args.replaceCombatFont = ACH:Toggle(L["Enable"], nil, 2)
 Fonts.combat.args.replaceCombatFont.customWidth = 130
 Fonts.combat.args.replaceCombatText = ACH:Toggle(L["Replace Text on Me"], L["Use the combat font for incoming damage, dodges, parries, and ability procs on your character."], 3, nil, nil, nil, nil, nil, function() return not E.private.general.replaceCombatFont end)

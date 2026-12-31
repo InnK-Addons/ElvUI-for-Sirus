@@ -245,6 +245,138 @@ function AB:HandleButtonState(button, index, vehicleIndex, pages)
 	end
 end
 
+local shouldUseOnKeyDown = _G.SecureActionButton_ShouldUseOnKeyDown
+local nativeBars = {
+	[1] = 'MainMenuBar',
+	[3] = 'MultiBarRight',
+	[4] = 'MultiBarLeft',
+	[5] = 'MultiBarBottomRight',
+	[6] = 'MultiBarBottomLeft'
+}
+
+local nativePages = '[overridebar][vehicleui][possessbar][shapeshift] 0; [bar:2] 2; [bar:3] 3; [bar:4] 4; [bar:5] 5; [bar:6] 6; [bonusbar:1] 7; [bonusbar:2] 8; [bonusbar:3] 9; [bonusbar:4] 10; [bonusbar:5] 11; 1'
+local updateHeldKeys = [[
+	local count = self:GetAttribute('heldCount')
+	if not count then return end
+
+	self:ClearBindings()
+	local expected = self:GetAttribute('state-nativepage')
+	for i = 1, count do
+		local key = self:GetAttribute('heldKey'..i)
+		local target = self:GetFrameRef('heldTarget'..i)
+		local prefix = self:GetAttribute('heldPrefix'..i)
+		local useNative = false
+		if expected ~= 0 and prefix and target:GetEffectiveAttribute('type', 'LeftButton', prefix) == 'action' then
+			local source = self:GetFrameRef('heldSource'..i)
+			local page = source:GetEffectiveAttribute('actionpage', 'LeftButton', prefix) or GetActionBarPage()
+			local slot = (page - 1) * 12 + source:GetID()
+			if (not expected or expected == page) and slot == target:GetEffectiveAttribute('action', 'LeftButton', prefix) then
+				local kind, spell = GetActionInfo(slot)
+				local press = source:GetAttribute('pressAndHoldAction')
+				useNative = kind == 'spell' and (press or self:GetAttribute('heldDown'..i))
+					and spell and (not IsPressHoldReleaseSpell or (not not IsPressHoldReleaseSpell(spell)) == (not not press))
+			end
+		end
+		if not useNative then
+			self:SetBindingClick(false, key, target:GetName())
+		end
+	end
+]]
+
+local function NativeKeyPrefix(source, button, key, index)
+	if not source or source:GetID() ~= index or not source:IsProtected() or not source:IsEnabled() or source:GetAttribute('modifiers') then return end
+	if strmatch(key, 'BUTTON%d+$') or strmatch(key, 'MOUSEWHEEL') or strmatch(key, '^PAD') or strmatch(key, '%-PAD') then return end
+
+	local prefix = (strmatch(key, 'ALT%-') and 'alt-' or '')..(strmatch(key, 'CTRL%-') and 'ctrl-' or '')..(strmatch(key, 'SHIFT%-') and 'shift-' or '')
+	if SecureButton_GetModifiedAttribute(source, 'type', 'LeftButton', prefix) ~= 'action'
+		or SecureButton_GetModifiedAttribute(source, 'typerelease', 'LeftButton', prefix) ~= 'actionrelease'
+		or SecureButton_GetModifiedAttribute(source, 'downbutton', 'LeftButton', prefix)
+		or SecureButton_GetModifiedAttribute(source, 'unit', 'LeftButton', prefix) ~= SecureButton_GetModifiedAttribute(button, 'unit', 'LeftButton', prefix) then return end
+
+	if not AB.db.checkSelfCast and strmatch(key, (GetModifiedClick('SELFCAST') or 'NONE')..'%-') then return end
+	if not AB.db.checkFocusCast and strmatch(key, (GetModifiedClick('FOCUSCAST') or 'NONE')..'%-') then return end
+	if GetCVarBool('enableMouseoverCast') and not button:GetAttribute('checkmouseovercast') then
+		local modifier = GetModifiedClick('MOUSEOVERCAST')
+		if not modifier or modifier == 'NONE' or strmatch(key, modifier..'%-') then return end
+	end
+
+	return prefix
+end
+
+local function SetHeldCount(bar, count)
+	local previous = bar:GetAttribute('heldCount') or 0
+	if count == 0 and previous == 0 then return end
+
+	for i = count + 1, previous do
+		bar:SetAttribute('heldKey'..i, nil)
+		bar:SetAttribute('heldPrefix'..i, nil)
+		bar:SetAttribute('heldDown'..i, nil)
+	end
+
+	local active = count > 0
+	bar:SetAttribute('heldCount', active and count or nil)
+	if bar.id == 1 and (previous == 0 or not active) then
+		if active then
+			bar:SetAttribute('_onstate-nativepage', updateHeldKeys)
+			RegisterStateDriver(bar, 'nativepage', nativePages)
+		else
+			UnregisterStateDriver(bar, 'nativepage')
+			bar:SetAttribute('_onstate-nativepage', nil)
+			bar:SetAttribute('state-nativepage', nil)
+		end
+	end
+	if active then SecureHandlerExecute(bar, updateHeldKeys) end
+end
+
+local function AssignBarBindings(bar)
+	ClearOverrideBindings(bar)
+	local native = AB.heldKeys and shouldUseOnKeyDown and _G[nativeBars[bar.id]]
+	local count = 0
+
+	for index, button in ipairs(bar.buttons) do
+		local command = button.keyBoundTarget
+		if command then
+			for _, key in next, { GetBindingKey(command) } do
+				if key ~= '' then
+					if native and native.actionButtons then
+						local source = native.actionButtons[index]
+						local prefix = command == AB.barDefaults['bar'..bar.id].bindButtons..index
+							and (bar.id ~= 1 or source == _G['ActionButton'..index]) and NativeKeyPrefix(source, button, key, index)
+						count = count + 1
+						bar:SetAttribute('heldKey'..count, key)
+						bar:SetAttribute('heldPrefix'..count, prefix or nil)
+						bar:SetAttribute('heldDown'..count, prefix and shouldUseOnKeyDown(source) or nil)
+						SecureHandlerSetFrameRef(bar, 'heldTarget'..count, button)
+						if prefix then SecureHandlerSetFrameRef(bar, 'heldSource'..count, source) end
+					else
+						SetOverrideBindingClick(bar, false, key, button:GetName())
+					end
+				end
+			end
+		end
+	end
+
+	SetHeldCount(bar, count)
+end
+
+function AB:HeldActionChanged(_, slot)
+	if AB:DeferOutOfCombat('NeedsReassignBindings') then return end
+
+	local page = type(slot) == 'number' and slot > 0 and math.ceil(slot / NUM_ACTIONBAR_BUTTONS)
+	for _, bar in pairs(AB.handledBars) do
+		if bar:GetAttribute('heldCount') and (not page or bar:GetAttribute('state') == page) then
+			SecureHandlerExecute(bar, updateHeldKeys)
+		end
+	end
+end
+
+function AB:BindingCVarChanged(_, name)
+	local cvar = strupper(name or '')
+	if cvar == 'ACTIONBUTTONUSEKEYHELDSPELL' or (AB.heldKeys and (cvar == 'ACTIONBUTTONUSEKEYDOWN' or cvar == 'ENABLEMOUSEOVERCAST')) then
+		AB:ReassignBindings()
+	end
+end
+
 function AB:PositionAndSizeBar(barName)
 	if AB:DeferOutOfCombat('NeedsUpdateButtonSettings') then return end
 	local db = AB.db[barName]
@@ -334,6 +466,8 @@ function AB:PositionAndSizeBar(barName)
 
 	E:SetMoverSnapOffset('ElvAB_'..bar.id, db.buttonSpacing * 0.5)
 
+	if AB.heldKeys then AssignBarBindings(bar) end
+
 	if bar.id > 1 and bar.id < 7 and AB:UpdateBar1Paging() then
 		AB:PositionAndSizeBar('bar1')
 	end
@@ -379,9 +513,11 @@ function AB:CreateBar(id)
 		bar.buttons[i] = button
 	end
 
+	bar:SetAttribute('updateHeldKeys', updateHeldKeys)
 	bar:SetAttribute('_onstate-page', [[
 		self:SetAttribute('state', newstate)
 		control:ChildUpdate('state', newstate)
+		if self:GetAttribute('heldCount') then self:RunAttribute('updateHeldKeys') end
 	]])
 
 	E:CreateMover(bar, 'ElvAB_'..id, L["Bar "]..id, nil, nil, function() AB:UpdateButtonConfig(barKey) end, 'ALL,ACTIONBARS', nil, 'actionbar,playerBars,bar'..id)
@@ -431,6 +567,10 @@ function AB:PLAYER_REGEN_ENABLED()
 	end
 
 	AB:UnregisterEvent('PLAYER_REGEN_ENABLED')
+	if AB.NeedsReassignBindings then
+		AB.NeedsReassignBindings = nil
+		AB:ReassignBindings()
+	end
 end
 
 function AB:CreateVehicleLeave()
@@ -550,22 +690,20 @@ function AB:ReassignBindings(event)
 
 	AB:UnregisterEvent('PLAYER_REGEN_DISABLED')
 
-	if InCombatLockdown() then return end
+	if AB:DeferOutOfCombat('NeedsReassignBindings') then return end
+
+	local held = GetCVarBool('ActionButtonUseKeyHeldSpell')
+	if held ~= AB.heldKeys then
+		AB.heldKeys = held
+		if held then
+			AB:RegisterEvent('ACTIONBAR_SLOT_CHANGED', 'HeldActionChanged')
+		else
+			AB:UnregisterEvent('ACTIONBAR_SLOT_CHANGED')
+		end
+	end
 
 	for _, bar in pairs(AB.handledBars) do
-		if bar then
-			ClearOverrideBindings(bar)
-
-			for _, button in ipairs(bar.buttons) do
-				if button.keyBoundTarget then
-					for _, key in next, { GetBindingKey(button.keyBoundTarget) } do
-						if key ~= '' then
-							SetOverrideBindingClick(bar, false, key, button:GetName())
-						end
-					end
-				end
-			end
-		end
+		AssignBarBindings(bar)
 	end
 end
 
@@ -573,9 +711,8 @@ function AB:RemoveBindings()
 	if InCombatLockdown() then return end
 
 	for _, bar in pairs(AB.handledBars) do
-		if bar then
-			ClearOverrideBindings(bar)
-		end
+		SetHeldCount(bar, 0)
+		ClearOverrideBindings(bar)
 	end
 
 	AB:RegisterEvent('PLAYER_REGEN_DISABLED', 'ReassignBindings')
@@ -1349,6 +1486,7 @@ function AB:LAB_CooldownUpdate(button, start, duration)
 end
 
 function AB:PLAYER_ENTERING_WORLD(event)
+	if AB.heldKeys then AB:ReassignBindings() end
 	AB:CheckRightActionBarLimits()
 	AB:AdjustMaxStanceButtons(event)
 	AB:UpdatePet(event)
@@ -1437,6 +1575,7 @@ function AB:Initialize()
 	AB:SecureHook(E, 'SetMoversPositions', 'CheckRightActionBarLimits')
 	AB:SecureHook('MultiActionBar_Update', 'CheckRightActionBarLimits')
 	AB:RegisterEvent('UPDATE_BINDINGS', 'ReassignBindings')
+	AB:RegisterEvent('CVAR_UPDATE', 'BindingCVarChanged')
 	AB:RegisterEvent('UNIT_ENTERED_VEHICLE', 'UpdateVehicleShown')
 	AB:RegisterEvent('UNIT_EXITED_VEHICLE', 'UpdateVehicleShown')
 

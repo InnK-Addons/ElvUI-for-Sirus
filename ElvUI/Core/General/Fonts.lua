@@ -70,6 +70,43 @@ function E:SetFont(obj, font, size, style, sR, sG, sB, sA, sX, sY, r, g, b, a)
 	end
 end
 
+local originalDamageFont, originalCombatFont, appliedFont
+local function RefreshWorldTextFont(font)
+	if _G.DAMAGE_TEXT_FONT ~= font or _G.GetCVar('worldTextEnableNew') ~= '1' then return end
+
+	_G.SetCVar('worldTextEnableNew', '0')
+	_G.SetCVar('worldTextEnableNew', '1')
+end
+
+local function UpdateCombatFonts(db)
+	local previous = _G.DAMAGE_TEXT_FONT
+	local font = E.media.combatFont
+	local text = _G.CombatTextFont
+	if db.replaceCombatFont and font then
+		originalDamageFont = originalDamageFont or _G.DAMAGE_TEXT_FONT
+		_G.DAMAGE_TEXT_FONT = font
+	elseif originalDamageFont then
+		if _G.DAMAGE_TEXT_FONT == appliedFont then _G.DAMAGE_TEXT_FONT = originalDamageFont end
+		originalDamageFont = nil
+	end
+
+	if E.initialized and (previous ~= _G.DAMAGE_TEXT_FONT or (not E.MediaUpdated and db.replaceCombatFont)) then
+		E:DelayedUpdate(RefreshWorldTextFont, _G.DAMAGE_TEXT_FONT)
+	end
+
+	if text then
+		local current, size, flags = text:GetFont()
+		if db.replaceCombatFont and db.replaceCombatText and font then
+			originalCombatFont = originalCombatFont or current
+			if current ~= font then text:SetFont(font, size, flags) end
+		elseif originalCombatFont then
+			if current == appliedFont then text:SetFont(originalCombatFont, size, flags) end
+			originalCombatFont = nil
+		end
+	end
+	appliedFont = font
+end
+
 local lastFont = {}
 function E:UpdateBlizzardFonts()
 	local db = E.private.general
@@ -95,16 +132,12 @@ function E:UpdateBlizzardFonts()
 	local small		= size * 0.9 -- 10.8
 	local tiny		= size * 0.8 -- 9.6
 
-	local COMBAT		= LSM:Fetch('font', db.dmgfont)
 	local NAMEFONT		= LSM:Fetch('font', db.namefont)
 	local NORMAL		= E.media.normFont
 	local NUMBER		= E.media.normFont
 
 	if db.replaceNameFont then _G.UNIT_NAME_FONT = NAMEFONT end
-	if db.replaceCombatFont then _G.DAMAGE_TEXT_FONT = COMBAT end
-	if db.replaceCombatFont and db.replaceCombatText then
-		E:SetFont(_G.CombatTextFont, COMBAT, 120, 'SHADOW')
-	end
+	UpdateCombatFonts(db)
 
 	if db.replaceNameplateFont then
 		local PLATEFONT = LSM:Fetch('font', db.nameplateFont)

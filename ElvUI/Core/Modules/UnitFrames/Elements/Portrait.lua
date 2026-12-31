@@ -26,6 +26,38 @@ function UF:Construct_Portrait(frame, type)
 	return portrait
 end
 
+local function ConfigurePortraitClip(frame)
+	local model = frame.Portrait3D
+	if not model or (frame.unitframeType ~= "player" and frame.unitframeType ~= "target") then return end
+
+	local clip = model.overlayClip
+	local settings = frame.db.portrait
+	local scale = settings.overlayScale
+	if not (frame.USE_PORTRAIT_OVERLAY and settings.style == "3D" and type(scale) == "number" and scale > 0 and frame.SetClipsChildren) then
+		if clip and model:GetParent() == clip then
+			model:SetParent(frame)
+			clip:Hide()
+			clip:ClearAllPoints()
+		end
+		return
+	end
+
+	if not clip then
+		clip = CreateFrame("Frame", nil, frame)
+		clip:EnableMouse(false)
+		clip:SetClipsChildren(true)
+		model.overlayClip = clip
+	end
+
+	clip:OffsetFrameLevel(1, frame.Health)
+	if model:GetParent() ~= clip then
+		model:SetParent(clip)
+	end
+	clip:ClearAllPoints()
+	clip:Show()
+	return clip
+end
+
 function UF:Configure_Portrait(frame, dontHide)
 	if not frame.VARIABLES_SET then return end
 	local db = frame.db
@@ -38,6 +70,7 @@ function UF:Configure_Portrait(frame, dontHide)
 	frame.Portrait = db.portrait.style == "2D" and frame.Portrait2D or frame.Portrait3D
 
 	local portrait = frame.Portrait
+	local clip = ConfigurePortraitClip(frame)
 	if frame.USE_PORTRAIT then
 		if not frame:IsElementEnabled("Portrait") then
 			frame:EnableElement("Portrait")
@@ -50,9 +83,29 @@ function UF:Configure_Portrait(frame, dontHide)
 		portrait.backdrop:ClearAllPoints()
 		if frame.USE_PORTRAIT_OVERLAY then
 			if db.portrait.style == "3D" then
-				portrait:OffsetFrameLevel(1, frame.Health)
+				portrait:OffsetFrameLevel(1, clip or frame.Health)
 			else
 				portrait:SetParent(frame.Health)
+			end
+
+			local area = clip or portrait
+			if db.portrait.fullOverlay then
+				area:SetAllPoints(frame.Health)
+			else
+				local statusBarTex = frame.Health:GetStatusBarTexture()
+				if frame.Health:GetOrientation() == "VERTICAL" then
+					area:SetPoint("BOTTOMLEFT", frame.Health)
+					area:SetPoint("TOPRIGHT", statusBarTex, "TOPRIGHT")
+				else
+					area:SetPoint("TOPLEFT", frame.Health)
+					area:SetPoint("BOTTOMRIGHT", statusBarTex, "BOTTOMRIGHT")
+				end
+			end
+
+			if clip then
+				local size = math.max(1, frame.Health:GetHeight() * math.min(db.portrait.overlayScale, 2))
+				portrait:SetSize(size, size)
+				portrait:SetPoint("CENTER", clip, "CENTER")
 			end
 
 			portrait:SetAlpha(db.portrait.overlayAlpha)
@@ -60,20 +113,6 @@ function UF:Configure_Portrait(frame, dontHide)
 				portrait:Show()
 			end
 			portrait.backdrop:Hide()
-
-			portrait:ClearAllPoints()
-			if db.portrait.fullOverlay then
-				portrait:SetAllPoints(frame.Health)
-			else
-				local statusBarTex = frame.Health:GetStatusBarTexture()
-				if frame.Health:GetOrientation() == "VERTICAL" then
-					portrait:SetPoint("BOTTOMLEFT", frame.Health)
-					portrait:SetPoint("TOPRIGHT", statusBarTex, "TOPRIGHT")
-				else
-					portrait:SetPoint("TOPLEFT", frame.Health)
-					portrait:SetPoint("BOTTOMRIGHT", statusBarTex, "BOTTOMRIGHT")
-				end
-			end
 		else
 			portrait:ClearAllPoints()
 			portrait:SetAllPoints()
@@ -145,11 +184,15 @@ function UF:Configure_Portrait(frame, dontHide)
 end
 
 function UF:PortraitUpdate()
-	local db = self:GetParent().db
+	local frame = self:GetParent()
+	if frame == self.overlayClip then
+		frame = frame:GetParent()
+	end
+	local db = frame.db
 	if not db then return end
 
 	local portrait = db.portrait
-	if portrait.enable and self:GetParent().USE_PORTRAIT_OVERLAY then
+	if portrait.enable and frame.USE_PORTRAIT_OVERLAY then
 		self:SetAlpha(0)
 		self:SetAlpha(db.portrait.overlayAlpha)
 	else
