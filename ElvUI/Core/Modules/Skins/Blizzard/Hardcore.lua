@@ -5,11 +5,12 @@ local function LoadSkin()
 	if not E.private.skins.blizzard.enable or not E.private.skins.blizzard.hardcore then return end
 
 	local HardcoreFrame = HardcoreFrame
-	S:HandleSirusFrame(HardcoreFrame)
+	HardcoreFrame:StripTextures()
 
 	for _, tab in ipairs({ HardcoreFrame.SuggestTab, HardcoreFrame.ChallengeListTab, HardcoreFrame.ParticipantsTab, HardcoreFrame.LadderTab }) do
 		S:HandleButton(tab, true)
 		S:HandleSelectedTexture(tab.selectedGlow)
+		if tab:GetFontString() then tab:GetFontString():FontTemplate() end
 	end
 
 	S:HandleButton(HardcoreFrame.SuggestFrame.Suggestion2.CenterDisplay.Button)

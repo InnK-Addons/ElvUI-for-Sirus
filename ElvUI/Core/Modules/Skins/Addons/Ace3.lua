@@ -30,11 +30,8 @@ function S:Ace3_SkinDropdown()
 	if self and self.obj then
 		local pullout = self.obj.dropdown -- Don't ask questions.. Just FUCKING ACCEPT IT
 		if pullout then
-			if pullout.frame then
-				pullout.frame:SetTemplate(nil, true)
-			else
-				pullout:SetTemplate(nil, true)
-			end
+			local frame = pullout.frame or pullout
+			frame:SetTemplate()
 
 			if pullout.slider then
 				S:HandleSirusScrollBar(pullout.slider)
@@ -336,6 +333,9 @@ function S:Ace3_RegisterAsWidget(widget)
 			button:Point('BOTTOMRIGHT', frame.backdrop, 'BOTTOMRIGHT', -2, 2)
 			button:SetParent(frame.backdrop)
 			button:HookScript('OnClick', S.Ace3_SkinDropdown)
+			if frame.textButton then
+				frame.textButton:HookScript('OnClick', S.Ace3_SkinDropdown)
+			end
 		end
 	elseif TYPE == 'EditBox' or TYPE == 'EditBox-ElvUI' then
 		S:Ace3_SkinEditBox(widget.editbox, widget.button, widget.frame, widget.label)
@@ -413,7 +413,7 @@ function S:Ace3_RegisterAsWidget(widget)
 	elseif TYPE == 'Dropdown-Pullout' then
 		local frame = widget.frame
 		if frame then
-			frame:SetTemplate(nil, true)
+			frame:SetTemplate()
 		end
 
 		local slider = widget.slider

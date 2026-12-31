@@ -634,7 +634,31 @@ S:AddCallbackForAddon("Blizzard_GlyphUI", "Skin_Glyph", function()
 	S:AnimateGlyphGlobes(GlyphFrame, glyphGlobes)
 	UpdateGlyphBackground()
 
-	S:HandleInsetFrame(GlyphFrame.sideInset)
+	GlyphFrame:HookScript("OnSizeChanged", UpdateGlyphBackground)
+
+	GlyphFrame.sideInset:StripTextures()
+	GlyphFrame.sideInset:CreateBackdrop("Transparent")
+	for _, button in ipairs(GlyphFrame.scrollFrame.buttons) do
+		button:SetNormalTexture(E.ClearTexture)
+		button:SetTemplate("Default")
+		button:StyleButton()
+		S:HandleIcon(button.icon, true)
+		S:HandleSelectedTexture(button.selectedTex)
+		S:ApplyElvUIFont(button)
+		button.name:SetPoint("TOPLEFT", button.icon, "TOPRIGHT", 4, 0)
+		button.name:SetSize(114, 25)
+		button.typeName:SetPoint("TOPLEFT", button.name, "BOTTOMLEFT", 0, 0)
+	end
+	for i = 1, 2 do
+		local header = _G["GlyphFrameHeader"..i]
+		header.leftEdge:Hide()
+		header.middle:Hide()
+		header.rightEdge:Hide()
+		header:SetTemplate("Default", true)
+		header:StyleButton()
+		header.name:FontTemplate()
+	end
+
 	S:HandleEditBox(GlyphFrameSearchBox)
 	S:HandleDropDownBox(GlyphFrameFilterDropDown, 220)
 	S:HandleSirusScrollBar(GlyphFrameScrollFrameScrollBar)

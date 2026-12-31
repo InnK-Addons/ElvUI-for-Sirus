@@ -17,7 +17,6 @@ local IsAddOnLoaded = IsAddOnLoaded
 local IsAddOnLoadOnDemand = IsAddOnLoadOnDemand
 local LoadAddOn = LoadAddOn
 local ReloadUI = ReloadUI
-local SetCursor = SetCursor
 local UpdateAddOnMemoryUsage = UpdateAddOnMemoryUsage
 
 local GameTooltip = GameTooltip
@@ -694,8 +693,6 @@ function AM:CreateWindow()
 	sizer:EnableMouse(true)
 	sizer:SetScript('OnMouseDown', function() frame:StartSizing('BOTTOMRIGHT') end)
 	sizer:SetScript('OnMouseUp', function() frame:StopMovingOrSizing() end)
-	sizer:SetScript('OnEnter', function() SetCursor('UI-Cursor-Size') end)
-	sizer:SetScript('OnLeave', function() SetCursor(nil) end)
 
 	local line1 = sizer:CreateTexture(nil, 'OVERLAY')
 	line1:SetSize(14, 14)

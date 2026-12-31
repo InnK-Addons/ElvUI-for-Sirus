@@ -102,7 +102,7 @@ function E:UpdateBlizzardFonts()
 
 	if db.replaceNameFont then _G.UNIT_NAME_FONT = NAMEFONT end
 	if db.replaceCombatFont then _G.DAMAGE_TEXT_FONT = COMBAT end
-	if db.replaceCombatText then -- Blizzard_CombatText
+	if db.replaceCombatFont and db.replaceCombatText then
 		E:SetFont(_G.CombatTextFont, COMBAT, 120, 'SHADOW')
 	end
 

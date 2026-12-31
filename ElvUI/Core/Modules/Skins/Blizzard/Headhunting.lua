@@ -7,7 +7,7 @@ local function LoadSkin()
 	if not E.private.skins.blizzard.enable or not E.private.skins.blizzard.headhunting then return end
 
 	local HeadHuntingFrame = HeadHuntingFrame
-	S:HandleSirusFrame(HeadHuntingFrame)
+	HeadHuntingFrame:StripTextures()
 
 	for i = 1, 3 do
 		local popup = HeadHuntingFrame["PopupFrame"..i]
@@ -18,8 +18,6 @@ local function LoadSkin()
 	end
 
 	S:HandleSirusNavBar(HeadHuntingFrame.navBar)
-
-	if HeadHuntingFrame.inset then HeadHuntingFrame.inset:StripTextures() end
 
 	if HeadHuntingFrame.Container then
 		local container = HeadHuntingFrame.Container
@@ -43,6 +41,8 @@ local function LoadSkin()
 
 	local HomePanel = HeadHuntingFrame.Container.HomePanel
 	HomePanel:HookScript("OnShow", Panel_OnShow)
+	local summary = HomePanel.SuggestionFrameLeft.CenterDisplay.SummaryFrame
+	summary:HookScript("OnShow", summary.UpdateStats)
 	S:HandleButton(HomePanel.SuggestionFrameRightTop.CenterDisplay.ButtonLeft)
 	S:HandleButton(HomePanel.SuggestionFrameRightTop.CenterDisplay.ButtonRight)
 	S:HandleButton(HomePanel.SuggestionFrameRightBottom.CenterDisplay.ButtonLeft)

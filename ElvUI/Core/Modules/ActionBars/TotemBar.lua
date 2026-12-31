@@ -362,6 +362,12 @@ function AB:CreateTotemBar()
 	barFrame:SetScript('OnShow', nil)
 	barFrame:SetScript('OnHide', nil)
 	barFrame:SetParent(bar)
+	barFrame:EnableMouse(false)
+
+	local buttonHolder = CreateFrame('Frame', nil, barFrame)
+	buttonHolder:SetAllPoints(bar)
+	buttonHolder:SetFrameLevel(0)
+	buttonHolder:EnableMouse(true)
 
 	AB:ReanchorTotemBar()
 
@@ -403,6 +409,7 @@ function AB:CreateTotemBar()
 	end
 
 	local summonButton = _G.MultiCastSummonSpellButton
+	summonButton:SetParent(buttonHolder)
 	AB:SkinMultiCastButton(summonButton)
 	summonButton.keyBoundTarget = summonButton.buttonType..'1'
 
@@ -433,8 +440,8 @@ function AB:CreateTotemBar()
 	AB:SecureHook('MultiCastFlyoutFrame_ToggleFlyout')
 	AB:SecureHook('MultiCastSlotButton_Update', 'StyleTotemSlotButton')
 
-	AB:HookScript(_G.MultiCastActionBarFrame, 'OnEnter', 'TotemBar_OnEnter')
-	AB:HookScript(_G.MultiCastActionBarFrame, 'OnLeave', 'TotemBar_OnLeave')
+	AB:HookScript(buttonHolder, 'OnEnter', 'TotemBar_OnEnter')
+	AB:HookScript(buttonHolder, 'OnLeave', 'TotemBar_OnLeave')
 
 	AB:HookScript(_G.MultiCastFlyoutFrame, 'OnEnter', 'TotemBar_OnEnter')
 	AB:HookScript(_G.MultiCastFlyoutFrame, 'OnLeave', 'TotemBar_OnLeave')

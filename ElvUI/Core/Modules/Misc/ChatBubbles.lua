@@ -11,7 +11,7 @@ local CreateFrame = CreateFrame
 local PRIEST_COLOR = RAID_CLASS_COLORS.PRIEST
 local UIParent = UIParent
 local WorldFrame = WorldFrame
-local WorldGetChildren = WorldFrame.GetChildren
+local GetAllChatBubbles = C_ChatBubbles and C_ChatBubbles.GetAllChatBubbles
 local GetTime = GetTime
 
 -- [SIRUS] Keep only recent message owners; chat text is not a permanent identity.
@@ -207,19 +207,28 @@ local function ChatBubble_OnEvent(self, event, msg, sender, _, _, _, _, _, _, _,
     messageIndex = messageIndex % MESSAGE_LIMIT + 1
 end
 
-local function GetAllChatBubbles(...)
+local function StyleBubbles(checkChildren, ...)
     for i = 1, select('#', ...) do
         local frame = select(i, ...)
-        if not frame.isSkinnedElvUI and M:IsChatBubble(frame) then
-            M:SkinBubble(frame)
+        if not frame:IsForbidden() and not frame.isSkinnedElvUI then
+            if M:IsChatBubble(frame) then
+                M:SkinBubble(frame)
+            elseif checkChildren then
+                StyleBubbles(false, frame:GetChildren())
+            end
         end
     end
 end
 
 local function ChatBubble_OnUpdate()
     if E.private.general.chatBubbles == 'disabled' then return end
-    -- [SIRUS] WorldFrame children can be replaced or reordered without growing.
-    GetAllChatBubbles(WorldGetChildren(WorldFrame))
+
+    local bubbles = GetAllChatBubbles and GetAllChatBubbles(false)
+    if bubbles and #bubbles > 0 then
+        StyleBubbles(true, unpack(bubbles))
+    elseif not bubbles or M.BubbleFrame:IsShown() then
+        StyleBubbles(false, WorldFrame:GetChildren())
+    end
 end
 
 local function ChatBubble_OnFrame(self)

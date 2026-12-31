@@ -23,6 +23,7 @@ local function HandleQuestHeaders()
 	for header in _G.QuestScrollFrame.headerFramePool:EnumerateActive() do
 		if not header.isSkinned then
 			S:HandleButton(header)
+			header:GetTitleRegion():FontTemplate()
 
 			local collapse = header.CollapseButton
 			hooksecurefunc(collapse, "UpdateCollapsedState", UpdateCollapseIcon)

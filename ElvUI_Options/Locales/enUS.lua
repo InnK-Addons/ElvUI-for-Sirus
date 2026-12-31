@@ -1409,6 +1409,7 @@ L["Replace Font"] = true
 L["Replace Name Font"] = true
 L["Replace Nameplate Fonts"] = true
 L["Replace Text on Me"] = true
+L["Use the combat font for incoming damage, dodges, parries, and ability procs on your character."] = true
 L["Replaces the default Blizzard fonts on various panels and frames with the fonts chosen in the Media section of the ElvUI Options. NOTE: Any font that inherits from the fonts ElvUI usually replaces will be affected as well if you disable this. Enabled by default."] = true
 L["Replaces the font on Blizzard Nameplates."] = true
 L["Replaces the StatusBar texture setting on Unitframes and Nameplates with the primary texture."] = true

@@ -135,6 +135,10 @@ function M:HandleTrackingButton(cluster)
 			_G.MiniMapTrackingBackground:Hide()
 		end
 
+		if tracking.Button and not tracking.template then
+			tracking:SetTemplate()
+		end
+
 		if _G.MiniMapTrackingIcon then
 			_G.MiniMapTrackingIcon:SetDrawLayer('ARTWORK')
 			_G.MiniMapTrackingIcon:SetTexCoords()

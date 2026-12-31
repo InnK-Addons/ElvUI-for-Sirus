@@ -69,6 +69,29 @@ S:AddCallback('Skin_GameMenu', function()
 	end
 end)
 
+local function SkinTrackingMenu(menu)
+	if menu:IsForbidden() then return end
+
+	for i = 1, menu:GetNumRegions() do
+		local region = select(i, menu:GetRegions())
+		if region.GetAtlas and region:GetAtlas() == 'common-dropdown-bg' then
+			region:ClearAllPoints()
+			region:SetAllPoints(menu)
+			region:SetAlpha(1)
+			region:SetDrawLayer('BACKGROUND', -1)
+			region:SetTexture(unpack(E.media.bordercolor))
+
+			local inset = E:PixelSize(1, menu)
+			local fill = menu:AttachTexture()
+			fill:SetDrawLayer('BACKGROUND')
+			fill:SetPoint('TOPLEFT', menu, 'TOPLEFT', inset, -inset)
+			fill:SetPoint('BOTTOMRIGHT', menu, 'BOTTOMRIGHT', -inset, inset)
+			fill:SetTexture(unpack(E.media.backdropcolor))
+			break
+		end
+	end
+end
+
 S:AddCallback('Skin_Misc', function()
 	if not E.private.skins.blizzard.enable or not E.private.skins.blizzard.misc then return end
 
@@ -175,6 +198,12 @@ S:AddCallback('Skin_Misc', function()
 	end
 
 	S:SkinDropDownMenu('DropDownList')
+
+	if _G.Menu and _G.Menu.ModifyMenu then
+		_G.Menu.ModifyMenu('MENU_MINIMAP_TRACKING', function(_, root)
+			root:AddMenuAcquiredCallback(SkinTrackingMenu)
+		end)
+	end
 
 	_G.TicketStatusFrameButton:SetTemplate('Transparent')
 	_G.AutoCompleteBox:SetTemplate('Transparent')

@@ -77,62 +77,49 @@ local function LoadSkin()
 	end
 
 	local function SkinProfessionButton(button)
-		button:StripTextures()
+		button.IconFrame:Hide()
 		button:SetTemplate()
 		button:StyleButton()
-
 		button.iconTexture:SetInside()
 		button.iconTexture:SetTexCoords()
 	end
 
-	local function StatusBarColor(self, value)
-		local _, maxValue = self:GetMinMaxValues()
-		S:StatusBarColorGradient(self, value, maxValue)
-	end
-
-	PrimaryProfession1:ClearAllPoints()
-	PrimaryProfession1:Point("TOPLEFT", 62, -67)
-	SecondaryProfession1:ClearAllPoints()
-	SecondaryProfession1:Point("CENTER", 11, -82)
-
-	local function ApplyProfessionTextColors()
-		for i = 1, 4 do
-			for _, prof in next, { _G["PrimaryProfession"..i], _G["SecondaryProfession"..i] } do
-				prof.missingHeader:SetTextColor(1, 0.82, 0)
-				prof.missingText:SetTextColor(1, 1, 1)
-				prof.professionName:SetTextColor(1, 0.82, 0)
-			end
+	local function UpdateProfession(prof)
+		local bar = prof.statusBar
+		if bar:IsShown() then
+			bar:SetStatusBarTexture(E.media.normTex)
+			local _, maximum = bar:GetMinMaxValues()
+			S:StatusBarColorGradient(bar, bar:GetValue(), maximum)
 		end
 	end
-	ApplyProfessionTextColors()
-	hooksecurefunc("SpellBookFrame_Update", ApplyProfessionTextColors)
 
-	for i = 1, 4 do
-		local prof = _G["PrimaryProfession"..i]
-
-		SkinProfessionButton(prof.button2)
-		SkinProfessionButton(prof.button1)
-
-		prof.statusBar:Size(188, 12)
-		S:HandleSirusStatusBar(prof.statusBar)
-		prof.statusBar.rankText:SetPoint("CENTER")
-		hooksecurefunc(prof.statusBar, "SetValue", StatusBarColor)
-	end
-
-	for i = 1, 4 do
-		local prof = _G["SecondaryProfession"..i]
-
+	local function SkinProfession(prof)
+		prof.BackgroundLeft:Hide()
+		prof.BackgroundCenter:Hide()
+		prof.BackgroundRight:Hide()
+		prof.IconBorder:Hide()
+		prof:SetTemplate("Transparent")
+		S:HandleIcon(prof.icon, true)
 		SkinProfessionButton(prof.button1)
 		SkinProfessionButton(prof.button2)
 
+		prof.missingHeader:SetTextColor(1, 0.82, 0)
+		prof.missingText:SetTextColor(1, 1, 1)
+		prof.professionName:SetTextColor(1, 0.82, 0)
 		S:ApplyElvUIFont(prof)
 
-		prof.statusBar:Size(123, 12)
-		prof.statusBar:Point("TOPLEFT", prof.rank, "BOTTOMLEFT", 2, -5)
 		S:HandleSirusStatusBar(prof.statusBar)
-		prof.statusBar.rankText:SetPoint("CENTER")
-		hooksecurefunc(prof.statusBar, "SetValue", StatusBarColor)
+		UpdateProfession(prof)
 	end
+
+	SpellBookProfessionFrame.Inset:StripTextures()
+	SpellBookProfessionFrame.PrimaryHeader:StripTextures()
+	SpellBookProfessionFrame.SecondaryHeader:StripTextures()
+	for i = 1, 4 do
+		SkinProfession(_G["PrimaryProfession"..i])
+		SkinProfession(_G["SecondaryProfession"..i])
+	end
+	hooksecurefunc("FormatProfession", UpdateProfession)
 
 	if _G.SpellFlyout then
 		local flyout = _G.SpellFlyout

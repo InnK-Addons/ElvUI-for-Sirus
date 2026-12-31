@@ -1523,8 +1523,7 @@ function NP:Initialize()
 		end)
 	end
 
-	local ElvNP_Test = CreateFrame("Button", "ElvNP_Test")
-	ElvNP_Test:SetScale(1)
+	local ElvNP_Test = CreateFrame("Button", "ElvNP_Test", UIParent)
 	ElvNP_Test:ClearAllPoints()
 	ElvNP_Test:Point("BOTTOM", UIParent, "BOTTOM", 0, 250)
 	ElvNP_Test:SetMovable(true)
