@@ -59,6 +59,10 @@ UF.instanceMapIDs = {
 	[566] = 15,
 }
 
+function UF:NormalizeSortMethod(method)
+	return method == "Name" and "NAME" or method
+end
+
 UF.headerGroupBy = {
 	["CLASS"] = function(header)
 		header:SetAttribute("groupingOrder", "DEATHKNIGHT,DRUID,HUNTER,MAGE,MONK,PALADIN,PRIEST,ROGUE,SHAMAN,WARLOCK,WARRIOR")
@@ -557,6 +561,8 @@ function UF.groupPrototype:Configure_Groups(frame)
 	local xMult, yMult = DIRECTION_TO_HORIZONTAL_SPACING_MULTIPLIER[direction], DIRECTION_TO_VERTICAL_SPACING_MULTIPLIER[direction]
 	local UNIT_HEIGHT = db.infoPanel and db.infoPanel.enable and (db.height + db.infoPanel.height) or db.height
 	local groupSpacing = db.groupSpacing
+	local groupBy = UF:NormalizeSortMethod(db.groupBy)
+	local configureGroup = UF.headerGroupBy[groupBy] or UF.headerGroupBy.GROUP
 
 	local numGroups = frame.numGroups
 	for i = 1, numGroups do
@@ -601,11 +607,10 @@ function UF.groupPrototype:Configure_Groups(frame)
 			if not group.isForced then
 				group:SetAttribute("maxColumns", db.raidWideSorting and numGroups or 1)
 				group:SetAttribute("unitsPerColumn", db.raidWideSorting and (db.groupsPerRowCol * 5) or 5)
-				if UF.headerGroupBy[db.groupBy] then
-					UF.headerGroupBy[db.groupBy](group)
-				else
-					UF.headerGroupBy["GROUP"](group)
+				if groupBy ~= "PETNAME" and group:GetAttribute("filterOnPet") then
+					group:SetAttribute("filterOnPet", nil)
 				end
+				configureGroup(group)
 				group:SetAttribute("sortDir", db.sortDir)
 				group:SetAttribute("showPlayer", db.showPlayer)
 			end
@@ -983,11 +988,11 @@ function UF:CreateTargetsGroupUnit(key, moverName, groupFilter, moverY)
 		end
 
 		frame.colors = ElvUF.colors
-		frame:RegisterForClicks(self.db.targetOnMouseDown and "AnyDown" or "AnyUp")
+		frame:RegisterForClicks(UF.db.targetOnMouseDown and "AnyDown" or "AnyUp")
 
 		do
 			frame.ORIENTATION = db.orientation --allow this value to change when unitframes position changes on screen?
-			if self.thinBorders then
+			if UF.thinBorders then
 				frame.SPACING = 0
 				frame.BORDER = E.mult
 			else

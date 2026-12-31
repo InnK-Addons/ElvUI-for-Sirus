@@ -81,7 +81,7 @@ local CreateFrame = CreateFrame
 local GetSpellInfo = GetSpellInfo
 local UnitAura = UnitAura
 local UnitIsUnit = UnitIsUnit
-local floor, min = math.floor, math.min
+local floor, max, min = math.floor, math.max, math.min
 -- GLOBALS: GameTooltip
 -- end block
 
@@ -301,7 +301,8 @@ local function SetPosition(element, from, to)
 	local anchor = element.initialAnchor or 'BOTTOMLEFT'
 	local growthx = (element['growth-x'] == 'LEFT' and -1) or 1
 	local growthy = (element['growth-y'] == 'DOWN' and -1) or 1
-	local cols = floor(element:GetWidth() / sizex + 0.5)
+	local cols = element.perrow or (sizex > 0 and floor(element:GetWidth() / sizex + 0.5) or 1)
+	cols = max(cols, 1)
 
 	for i = from, to do
 		local button = element[i]

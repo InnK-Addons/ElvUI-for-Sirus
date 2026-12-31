@@ -176,12 +176,13 @@ local function GetOptionsTable_AuraBars(updateFunc, groupName)
 				order = 9,
 				type = "select",
 				name = L["Sort Method"],
+				get = function() return UF:NormalizeSortMethod(E.db.unitframe.units[groupName].aurabar.sort) end,
 				values = {
 					["TIME_REMAINING"] = L["Time Remaining"],
 					["TIME_REMAINING_REVERSE"] = L["Time Remaining Reverse"],
 					["TIME_DURATION"] = L["Duration"],
 					["TIME_DURATION_REVERSE"] = L["Duration Reverse"],
-					["Name"] = L["Name"],
+					["NAME"] = L["Name"],
 					["NONE"] = L["None"]
 				}
 			},
@@ -423,10 +424,11 @@ local function GetOptionsTable_Auras(auraType, updateFunc, groupName, numUnits)
 				type = "select",
 				name = L["Sort By"],
 				desc = L["Method to sort by."],
+				get = function() return UF:NormalizeSortMethod(E.db.unitframe.units[groupName][auraType].sortMethod) end,
 				values = {
 					["TIME_REMAINING"] = L["Time Remaining"],
 					["DURATION"] = L["Duration"],
-					["Name"] = L["Name"],
+					["NAME"] = L["Name"],
 					["INDEX"] = L["Index"],
 					["PLAYER"] = L["PLAYER"]
 				}
@@ -5866,9 +5868,10 @@ E.Options.args.unitframe.args.party = {
 							type = "select",
 							name = L["Group By"],
 							desc = L["Set the order that the group will sort."],
+							get = function() return UF:NormalizeSortMethod(E.db.unitframe.units.party.groupBy) end,
 							values = {
 								["CLASS"] = L["CLASS"],
-								["Name"] = L["Name"],
+								["NAME"] = L["Name"],
 								["MTMA"] = L["Main Tanks / Main Assist"],
 								["GROUP"] = L["GROUP"]
 							}
@@ -6464,9 +6467,10 @@ local function GetOptionsTable_RaidUnit(unit, unitName, moverName, order)
 								type = "select",
 								name = L["Group By"],
 								desc = L["Set the order that the group will sort."],
+								get = function() return UF:NormalizeSortMethod(E.db.unitframe.units[unit].groupBy) end,
 								values = {
 									["CLASS"] = L["CLASS"],
-									["Name"] = L["Name"],
+									["NAME"] = L["Name"],
 									["MTMA"] = L["Main Tanks / Main Assist"],
 									["GROUP"] = L["GROUP"]
 								}
@@ -6881,9 +6885,10 @@ E.Options.args.unitframe.args.raid40 = {
 							type = "select",
 							name = L["Group By"],
 							desc = L["Set the order that the group will sort."],
+							get = function() return UF:NormalizeSortMethod(E.db.unitframe.units.raid40.groupBy) end,
 							values = {
 								["CLASS"] = L["CLASS"],
-								["Name"] = L["Name"],
+								["NAME"] = L["Name"],
 								["MTMA"] = L["Main Tanks / Main Assist"],
 								["GROUP"] = L["GROUP"]
 							}
@@ -7282,8 +7287,9 @@ E.Options.args.unitframe.args.raidpet = {
 							type = "select",
 							name = L["Group By"],
 							desc = L["Set the order that the group will sort."],
+							get = function() return UF:NormalizeSortMethod(E.db.unitframe.units.raidpet.groupBy) end,
 							values = {
-								["Name"] = L["Owners Name"],
+								["NAME"] = L["Owners Name"],
 								["PETNAME"] = L["Pet Name"],
 								["GROUP"] = L["GROUP"]
 							}

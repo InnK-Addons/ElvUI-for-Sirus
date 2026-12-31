@@ -420,7 +420,6 @@ function AB:CreateTotemBar()
 	local summonButton = _G.MultiCastSummonSpellButton
 	summonButton:SetParent(buttonHolder)
 	AB:SkinMultiCastButton(summonButton)
-	summonButton.keyBoundTarget = summonButton.buttonType..'1'
 
 	local spellButton = _G.MultiCastRecallSpellButton
 	AB:SkinMultiCastButton(spellButton)

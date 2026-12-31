@@ -17,6 +17,7 @@ local InCombatLockdown = InCombatLockdown
 local IsSpellKnown = IsSpellKnown
 
 local GetContainerItemInfo = GetContainerItemInfo
+local GetContainerItemGUID = GetContainerItemGUID
 local GetContainerItemLink = GetContainerItemLink
 local GetItemCount = GetItemCount
 local GetItemInfo = GetItemInfo
@@ -544,7 +545,7 @@ function D:CanProcessItem(itemLink, hasKey, count, bag, slot)
 end
 
 function D:ApplyDeconstruct(itemLink, itemId, spell, spellType, button, bag, slotID)
-	if not (button and spell and D.DeconstructionReal) then return end
+	if InCombatLockdown() or not (button and spell and D.DeconstructionReal) then return end
 	if button == D.DeconstructionReal then return end
 	if bag == nil or not slotID then return end
 	if not IsKnownContainerSlot(button, bag) then return end
@@ -555,12 +556,15 @@ function D:ApplyDeconstruct(itemLink, itemId, spell, spellType, button, bag, slo
 	local frame = D.DeconstructionReal
 	local targetKey = format('%s:%s:%s:%s:%s:%s', bag, slotID, itemId, spellType, tostring(spell), tostring(button))
 
-	if frame.TargetKey == targetKey and frame:IsShown() then
+	local guid = GetContainerItemGUID and GetContainerItemGUID(bag, slotID)
+	if frame.TargetKey == targetKey and frame.ItemGUID == guid and frame.ItemLink == itemLink and frame:IsShown() then
 		LCG.ShowOverlayGlow(frame)
 		return
 	end
 
+	frame:ClearAllPoints()
 	frame.TargetKey = targetKey
+	frame.Target, frame.ItemLink, frame.ItemGUID = button, itemLink, guid
 	frame.Bag = bag
 	frame.Slot = slotID
 	frame.ID = itemId
@@ -705,31 +709,55 @@ function D:ToggleMode()
 	return D:SetMode(not D.DeconstructMode)
 end
 
+local clearDeconstruct = [[
+	self:SetAttribute('type1', nil)
+	self:SetAttribute('spell', nil)
+	self:SetAttribute('item', nil)
+	self:SetAttribute('target-bag', nil)
+	self:SetAttribute('target-slot', nil)
+	self:Hide(true)
+	self:ClearAllPoints()
+]]
+
+local function ValidateDeconstructTarget(frame)
+	if not frame or not frame:IsShown() or InCombatLockdown() then return end
+
+	local bag, slot = GetSlotLocation(frame.Target)
+	if D.DeconstructMode and frame.Target and frame.Target:IsVisible() and bag == frame.Bag and slot == frame.Slot
+		and GetContainerItemLink(bag, slot) == frame.ItemLink
+		and (not frame.ItemGUID or GetContainerItemGUID(bag, slot) == frame.ItemGUID) then
+		local _, count, locked = GetContainerItemInfo(bag, slot)
+		if not locked then
+			local process, spell, kind = D:GetProcessAction(frame.ItemLink, D:GetAvailableKey(), count, bag, slot)
+			if process and kind == frame:GetAttribute('type1') and spell == frame:GetAttribute(kind) then return end
+		end
+	end
+
+	frame:Execute(clearDeconstruct)
+end
+
 function D:ConstructRealDecButton()
-	local frame = CreateFrame('Button', 'ElvUI_DeconstructOverlay', E.UIParent, 'SecureActionButtonTemplate')
-	frame:SetScript('OnEvent', function(obj, event, ...) obj[event](obj, ...) end)
+	local frame = CreateFrame('Button', 'ElvUI_DeconstructOverlay', E.UIParent, 'SecureActionButtonTemplate,SecureHandlerStateTemplate')
 	frame:RegisterForClicks('AnyUp', 'AnyDown')
 	frame:SetFrameStrata('TOOLTIP')
 	frame:Hide()
+	frame:SetAttribute('_onstate-combat', "if newstate == 'combat' and self:IsShown() then "..clearDeconstruct.." end")
+	RegisterStateDriver(frame, 'combat', '[combat] combat; nocombat')
+
+	frame:SetScript('PreClick', ValidateDeconstructTarget)
+	frame:SetScript('OnHide', function(self)
+		self.Target, self.ItemLink, self.ItemGUID = nil, nil, nil
+		self.TargetKey, self.Bag, self.Slot, self.ID = nil, nil, nil, nil
+		if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+		LCG.HideOverlayGlow(self)
+	end)
 
 	frame.OnLeave = function(self)
+		if not self:IsShown() or InCombatLockdown() then return end
 		if D.DeconstructMode and self:IsMouseOver() then
 			LCG.ShowOverlayGlow(self)
-			return
-		end
-
-		if InCombatLockdown() then
-			self:SetAlpha(0)
-			self:RegisterEvent('PLAYER_REGEN_ENABLED')
 		else
-			self.TargetKey = nil
-			self:ClearAllPoints()
-			self:SetAlpha(1)
-
-			if GameTooltip then GameTooltip:Hide() end
-			LCG.HideOverlayGlow(self)
-
-			self:Hide()
+			self:Execute(clearDeconstruct)
 		end
 	end
 
@@ -745,11 +773,6 @@ function D:ConstructRealDecButton()
 				LCG.ShowOverlayGlow(self)
 			end
 		end)
-	end
-
-	frame.PLAYER_REGEN_ENABLED = function(self)
-		self:UnregisterEvent('PLAYER_REGEN_ENABLED')
-		self:OnLeave()
 	end
 
 	frame:SetScript('OnEnter', frame.SetTip)
@@ -870,6 +893,7 @@ function D:BAG_UPDATE(_, bagID)
 	D:GetAvailableKey()
 
 	if D.DeconstructMode then
+		ValidateDeconstructTarget(D.DeconstructionReal)
 		if B.BagFrame then D:UpdateBagSlots(B.BagFrame, true, bagID) end
 		if B.BankFrame then D:UpdateBagSlots(B.BankFrame, true, bagID) end
 	end
@@ -881,6 +905,7 @@ function D:BAG_UPDATE_DELAYED()
 	D:GetAvailableKey()
 
 	if D.DeconstructMode then
+		ValidateDeconstructTarget(D.DeconstructionReal)
 		D:ScheduleModeRefresh()
 	end
 end

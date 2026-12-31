@@ -65,11 +65,14 @@ AB.barDefaults = {
 	bar10 = { page = 10, bindButtons = 'ELVUIBAR10BUTTON', position = 'BOTTOMRIGHT,ElvUIParent,BOTTOMRIGHT,-4,400' }
 }
 
+local function IsPageEnabled(page)
+	return AB.db.bar1.pageEnabledBars ~= false or not AB.db['bar'..page].enabled
+end
+
 function AB:UpdateBar1Paging()
 	local conditions = format('[overridebar] %d; [vehicleui] %d; [possessbar] %d; [shapeshift] %d; [bonusbar:5] 11;', GetOverrideBarIndex(), GetVehicleBarIndex(), GetVehicleBarIndex(), GetTempShapeshiftBarIndex())
-	local pageEnabledBars = AB.db.bar1.pageEnabledBars ~= false
 	for page = 2, 6 do
-		if pageEnabledBars or not AB.db['bar'..page].enabled then
+		if IsPageEnabled(page) then
 			conditions = format('%s [bar:%d] %d;', conditions, page, page)
 		end
 	end
@@ -377,6 +380,55 @@ function AB:BindingCVarChanged(_, name)
 	end
 end
 
+local function BindPageKeys(pager, command, button)
+	for _, key in next, { GetBindingKey(command) } do
+		SetOverrideBindingClick(pager, false, key, pager:GetName(), button)
+	end
+end
+
+function AB:UpdatePageBindings()
+	local db = AB.db.bar1
+	local pager = AB.pageButton
+	local enabled = db.enabled and db.pageEnabledBars == false
+	if not (enabled or pager) or AB:DeferOutOfCombat('NeedsReassignBindings') then return end
+
+	if pager then ClearOverrideBindings(pager) end
+	if not enabled then return end
+	if not pager then
+		pager = CreateFrame('Button', 'ElvUI_Bar1Pager', UIParent, 'SecureActionButtonTemplate')
+		AB.pageButton = pager
+		pager:RegisterForClicks('AnyDown')
+		pager:SetAttribute('useOnKeyDown', true)
+		pager:SetAttribute('type', 'actionbar')
+		SecureHandlerWrapScript(pager, 'OnClick', AB.handledBars.bar1, [[
+			local forward = button == 'LeftButton'
+			if SecureCmdOptionParse('[overridebar][vehicleui][possessbar][shapeshift][bonusbar:5] special') == 'special' then
+				self:SetAttribute('action', forward and 'increment' or 'decrement')
+				return
+			end
+			local current = GetActionBarPage()
+			local step = forward and 1 or -1
+			for i = 1, 6 do
+				local page = (current - 1 + step * i) % 6 + 1
+				if page == 1 or self:GetAttribute('allow'..page) then
+					if page == current then return false end
+					self:SetAttribute('action', page)
+					return
+				end
+			end
+		]])
+		EventRegistry:RegisterCallback('QuickKeybindFrame.QuickKeybindModeEnabled', AB.UpdatePageBindings, AB)
+		EventRegistry:RegisterCallback('QuickKeybindFrame.QuickKeybindModeDisabled', AB.UpdatePageBindings, AB)
+	end
+
+	if AB.KeyBinder.active or KeybindFrames_InQuickKeybindMode() then return end
+	for page = 2, 6 do
+		pager:SetAttribute('allow'..page, IsPageEnabled(page) and _G.VIEWABLE_ACTION_BAR_PAGES[page] or nil)
+	end
+	BindPageKeys(pager, 'NEXTACTIONPAGE', 'LeftButton')
+	BindPageKeys(pager, 'PREVIOUSACTIONPAGE', 'RightButton')
+end
+
 function AB:PositionAndSizeBar(barName)
 	if AB:DeferOutOfCombat('NeedsUpdateButtonSettings') then return end
 	local db = AB.db[barName]
@@ -413,6 +465,7 @@ function AB:PositionAndSizeBar(barName)
 	-- paging needs to be updated even if the bar is disabled
 	if bar.id == 1 then
 		AB:UpdateBar1Paging()
+		AB:UpdatePageBindings()
 	end
 	local defaults = AB.barDefaults[barName]
 	local page = AB:GetPage(barName, defaults.page, defaults.conditions)
@@ -705,6 +758,7 @@ function AB:ReassignBindings(event)
 	for _, bar in pairs(AB.handledBars) do
 		AssignBarBindings(bar)
 	end
+	AB:UpdatePageBindings()
 end
 
 function AB:RemoveBindings()
@@ -715,6 +769,7 @@ function AB:RemoveBindings()
 		ClearOverrideBindings(bar)
 	end
 
+	if AB.pageButton then ClearOverrideBindings(AB.pageButton) end
 	AB:RegisterEvent('PLAYER_REGEN_DISABLED', 'ReassignBindings')
 end
 
@@ -1573,7 +1628,10 @@ function AB:Initialize()
 	AB:RegisterEvent('DISPLAY_SIZE_CHANGED', 'CheckRightActionBarLimits')
 	AB:SecureHook(E, 'SaveMoverPosition', 'CheckRightActionBarLimits')
 	AB:SecureHook(E, 'SetMoversPositions', 'CheckRightActionBarLimits')
-	AB:SecureHook('MultiActionBar_Update', 'CheckRightActionBarLimits')
+	AB:SecureHook('MultiActionBar_Update', function()
+		AB:CheckRightActionBarLimits()
+		AB:UpdatePageBindings()
+	end)
 	AB:RegisterEvent('UPDATE_BINDINGS', 'ReassignBindings')
 	AB:RegisterEvent('CVAR_UPDATE', 'BindingCVarChanged')
 	AB:RegisterEvent('UNIT_ENTERED_VEHICLE', 'UpdateVehicleShown')

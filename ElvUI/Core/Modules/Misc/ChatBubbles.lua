@@ -16,7 +16,7 @@ local GetTime = GetTime
 
 -- [SIRUS] Keep only recent message owners; chat text is not a permanent identity.
 local messageCache, messageOrder = {}, {}
-local messageIndex, MESSAGE_LIMIT, MESSAGE_TTL = 1, 128, 30
+local messageIndex, MESSAGE_LIMIT, MESSAGE_TTL, COLLISION_WINDOW = 1, 128, 30, 0.5
 local BUBBLE_PADDING = 5
 
 local function ReplaceIconTags(value)
@@ -70,7 +70,8 @@ end
 local function RefreshBubble(frame, force)
     local str = frame.text
     local text = str:GetText()
-    if text ~= frame.elvBubbleText then
+    local changed = text ~= frame.elvBubbleText
+    if changed then
         frame.elvBubbleSource = text
         if text then FormatBubbleText(str, text) end
         frame.elvBubbleText = str:GetText()
@@ -99,11 +100,26 @@ local function RefreshBubble(frame, force)
     end
 
     if not frame.String and db.chatBubbleName then return end
-    local message = db.chatBubbleName and messageCache[frame.elvBubbleSource]
-    if message and GetTime() - message.time > MESSAGE_TTL then message = nil end
+    local now = db.chatBubbleName and GetTime()
+    local message = now and frame.elvBubbleMessage
+    if force or changed then
+        message = nil
+        frame.elvBubbleWait = now and now + COLLISION_WINDOW
+    end
+    if now and frame.elvBubbleWait then
+        local pending = messageCache[frame.elvBubbleSource]
+        if now > frame.elvBubbleWait then
+            frame.elvBubbleWait = nil
+        elseif pending and pending.remaining > 0 and now - pending.time <= COLLISION_WINDOW then
+            message = pending
+            message.remaining = message.remaining - 1
+            frame.elvBubbleWait = nil
+        end
+    end
+    if message and now - message.time > MESSAGE_TTL then message = nil end
     if force or frame.elvBubbleMessage ~= message then
         frame.elvBubbleMessage = message
-        if message and message.sender then
+        if message and message.sender and not message.ambiguous then
             M:AddChatBubbleName(frame, message.guid, message.sender)
         elseif frame.Name:GetText() then
             frame.Name:SetText()
@@ -233,7 +249,12 @@ local function ChatBubble_OnEvent(self, event, msg, sender, _, _, _, _, _, _, _,
     if previous and messageCache[previous.text] == previous then
         messageCache[previous.text] = nil
     end
-    local message = {text = msg, guid = guid, sender = sender, time = GetTime()}
+    local message = {text = msg, guid = guid, sender = sender, time = GetTime(), remaining = 1}
+    local pending = messageCache[msg]
+    if pending and pending.remaining > 0 and message.time - pending.time < COLLISION_WINDOW then
+        message.remaining = pending.remaining + 1
+        message.ambiguous = pending.ambiguous or pending.sender ~= sender or pending.guid ~= guid
+    end
     messageCache[msg], messageOrder[messageIndex] = message, message
     messageIndex = messageIndex % MESSAGE_LIMIT + 1
 end

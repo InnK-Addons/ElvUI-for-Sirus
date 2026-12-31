@@ -31,6 +31,7 @@ function AB:ActivateBindMode()
 	if not bind.Popup or InCombatLockdown() then return end
 
 	bind.active = true
+	AB:UpdatePageBindings()
 	E:StaticPopupSpecial_Show(bind.Popup)
 	bind:RegisterEvent('PLAYER_REGEN_DISABLED')
 end
@@ -45,6 +46,7 @@ function AB:DeactivateBindMode(save)
 	end
 
 	bind.active = false
+	AB:UpdatePageBindings()
 	self:BindHide()
 	bind:UnregisterEvent('PLAYER_REGEN_DISABLED')
 	E:StaticPopupSpecial_Hide(bind.Popup)
@@ -52,52 +54,77 @@ function AB:DeactivateBindMode(save)
 end
 
 function AB:BindHide()
+	bind.name = nil
+	GameTooltip.handlingBinds = nil
 	bind:ClearAllPoints()
 	bind:Hide()
-
-	_G.GameTooltip:Hide()
+	GameTooltip:Hide()
 end
 
+local function BindingTarget(button, kind)
+	if kind == 'MACRO' then
+		local id = button.selectionIndex or button:GetID()
+		if _G.MacroFrame.selectedTab == 2 then id = id + _G.MAX_ACCOUNT_MACROS end
+		local name = GetMacroInfo(id)
+		if name then return name, 'MACRO '..name end
+	elseif kind == 'MICRO' then
+		return button.tooltipText, button.commandName
+	elseif kind == 'BAG' then
+		if button.itemID and button.name then return button.name, 'ITEM item:'..button.itemID end
+	else
+		local name = button:GetName()
+		if not name then return end
+		if button == _G.MultiCastSummonSpellButton then
+			return name, button.buttonType..button:GetID()
+		end
+
+		local command = button.keyBoundTarget or button.commandName
+		if command then return name, command end
+
+		local action = tonumber(button.action)
+		if not action then return end
+		if name == 'ExtraActionButton1' then return name, 'EXTRAACTIONBUTTON1' end
+
+		local index = 1 + (action - 1) % 12
+		if action < 25 or action > 72 then return name, 'ACTIONBUTTON'..index end
+		if action > 60 then return name, 'MULTIACTIONBAR1BUTTON'..index end
+		if action > 48 then return name, 'MULTIACTIONBAR2BUTTON'..index end
+		if action > 36 then return name, 'MULTIACTIONBAR4BUTTON'..index end
+		return name, 'MULTIACTIONBAR3BUTTON'..index
+	end
+end
 
 function AB:BindListener(key)
-	AB.bindingsChanged = true
-	if key == 'ESCAPE' then
-		if bind.button.bindings then
-			for i = 1, #bind.button.bindings do
-				SetBinding(bind.button.bindings[i])
-			end
-		end
-
-		E:Print(format(L["All keybindings cleared for |cff00ff00%s|r."], bind.name))
-		self:BindUpdate(bind.button, bind.spellmacro)
-
-		if bind.spellmacro~='MACRO' then
-			_G.GameTooltip:Hide()
-		end
-
-		return
-	end
-
+	if not bind.active or not bind:IsShown() or not bind.name or InCombatLockdown() then return end
 	if key == 'LSHIFT' or key == 'RSHIFT' or key == 'LCTRL' or key == 'RCTRL'
 	or key == 'LALT' or key == 'RALT' or key == 'UNKNOWN' then return end
 
-	if key == 'MiddleButton' then key = 'BUTTON3' end
-	if key:find('Button%d') then key = key:upper() end
+	local button, kind = bind.button, bind.spellmacro
+	local name, command = BindingTarget(button, kind)
+	if not command or not name then return self:BindHide() end
+	if kind and command ~= bind.command then return self:BindUpdate(button, kind) end
 
-	if bind.button.bindstring then
+	AB.bindingsChanged = true
+	if key == 'ESCAPE' then
+		for _, binding in next, { GetBindingKey(command) } do
+			SetBinding(binding)
+		end
+
+		E:Print(format(L["All keybindings cleared for |cff00ff00%s|r."], name))
+	else
+		if key == 'MiddleButton' then key = 'BUTTON3' end
+		if key:find('Button%d') then key = key:upper() end
+
 		local alt = IsAltKeyDown() and 'ALT-' or ''
 		local ctrl = IsControlKeyDown() and 'CTRL-' or ''
 		local shift = IsShiftKeyDown() and 'SHIFT-' or ''
 
-		SetBinding(alt..ctrl..shift..key, bind.button.bindstring)
-		E:Print(alt..ctrl..shift..key..L[" |cff00ff00bound to |r"]..bind.name..'.')
+		SetBinding(alt..ctrl..shift..key, command)
+		E:Print(alt..ctrl..shift..key..L[" |cff00ff00bound to |r"]..name..'.')
 	end
 
-	self:BindUpdate(bind.button, bind.spellmacro)
-
-	if bind.spellmacro ~= 'MACRO' then
-		_G.GameTooltip:Hide()
-	end
+	self:BindUpdate(button, kind)
+	if kind ~= 'MACRO' then GameTooltip:Hide() end
 end
 
 function AB:DisplayBindings(tt)
@@ -105,14 +132,15 @@ function AB:DisplayBindings(tt)
 	tt:Point('BOTTOM', bind, 'TOP', 0, 1)
 	tt:AddLine(bind.name, 1, 1, 1)
 
-	local numBinds = #bind.button.bindings
+	local bindings = { GetBindingKey(bind.command) }
+	local numBinds = #bindings
 	if numBinds == 0 then
 		tt:AddLine(L["No bindings set."], .6, .6, .6)
 	else
 		tt:AddDoubleLine(L["Binding"], L["Key"], .6, .6, .6, .6, .6, .6)
 
 		for i = 1, numBinds do
-			tt:AddDoubleLine(L["Binding"]..i, bind.button.bindings[i], 1, 1, 1)
+			tt:AddDoubleLine(L["Binding"]..i, bindings[i], 1, 1, 1)
 		end
 	end
 
@@ -140,72 +168,22 @@ end
 function AB:BindUpdate(button, spellmacro)
 	if not bind.active or InCombatLockdown() or button.isFlyout or button.isFlyoutButton then return end
 
-	local trigger = false
+	local name, command = BindingTarget(button, spellmacro)
+	if not name or not command then
+		if bind:IsShown() then self:BindHide() end
+		return
+	end
 
 	bind.button = button
 	bind.spellmacro = spellmacro
-	bind.name = nil
-
+	bind.name = name
+	bind.command = command
 	bind:ClearAllPoints()
 	bind:SetAllPoints(button)
 	bind:Show()
 
 	_G.ShoppingTooltip1:Hide()
-
-	button.bindstring = nil -- keep this clean
-
-	if spellmacro == 'MACRO' then
-		button.id = button.selectionIndex or button:GetID()
-
-		if _G.MacroFrame.selectedTab == 2 then
-			button.id = button.id + _G.MAX_ACCOUNT_MACROS
-		end
-
-		bind.name = GetMacroInfo(button.id)
-		if bind.name then button.bindstring = 'MACRO '..bind.name end
-	elseif spellmacro == 'MICRO' then
-		bind.name = button.tooltipText
-		button.bindstring = button.commandName
-		trigger = true
-	elseif spellmacro == 'BAG' then
-		if button.itemID then
-			bind.name = button.name
-			button.bindstring = 'ITEM item:'..button.itemID
-			trigger = true
-		end
-	else
-		bind.name = button:GetName()
-		if not bind.name then return end
-		trigger = true
-
-		if button.keyBoundTarget then
-			button.bindstring = button.keyBoundTarget
-		elseif button.commandName then
-			button.bindstring = button.commandName
-		elseif button.action then
-			local action = tonumber(button.action)
-			local modact = 1+(action-1)%12
-			if bind.name == 'ExtraActionButton1' then
-				button.bindstring = 'EXTRAACTIONBUTTON1'
-			elseif action < 25 or action > 72 then
-				button.bindstring = 'ACTIONBUTTON'..modact
-			elseif action < 73 and action > 60 then
-				button.bindstring = 'MULTIACTIONBAR1BUTTON'..modact
-			elseif action < 61 and action > 48 then
-				button.bindstring = 'MULTIACTIONBAR2BUTTON'..modact
-			elseif action < 49 and action > 36 then
-				button.bindstring = 'MULTIACTIONBAR4BUTTON'..modact
-			elseif action < 37 and action > 24 then
-				button.bindstring = 'MULTIACTIONBAR3BUTTON'..modact
-			end
-		end
-	end
-
-	if button.bindstring then
-		button.bindings = { GetBindingKey(button.bindstring) }
-
-		AB:BindTooltip(trigger)
-	end
+	AB:BindTooltip(spellmacro ~= 'MACRO')
 end
 
 function AB:ChangeBindingProfile()

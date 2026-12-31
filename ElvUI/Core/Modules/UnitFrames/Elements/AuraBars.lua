@@ -136,15 +136,16 @@ function UF:Configure_AuraBars(frame)
 		end
 		auraBars.down = db.aurabar.anchorPoint == "BELOW"
 
-		if db.aurabar.sort == "TIME_REMAINING" then
+		local sortMethod = UF:NormalizeSortMethod(db.aurabar.sort)
+		if sortMethod == "TIME_REMAINING" then
 			auraBars.sort = true --default function
-		elseif db.aurabar.sort == "TIME_REMAINING_REVERSE" then
+		elseif sortMethod == "TIME_REMAINING_REVERSE" then
 			auraBars.sort = self.SortAuraBarReverse
-		elseif db.aurabar.sort == "TIME_DURATION" then
+		elseif sortMethod == "TIME_DURATION" then
 			auraBars.sort = self.SortAuraBarDuration
-		elseif db.aurabar.sort == "TIME_DURATION_REVERSE" then
+		elseif sortMethod == "TIME_DURATION_REVERSE" then
 			auraBars.sort = self.SortAuraBarDurationReverse
-		elseif db.aurabar.sort == "NAME" then
+		elseif sortMethod == "NAME" then
 			auraBars.sort = self.SortAuraBarName
 		else
 			auraBars.sort = nil

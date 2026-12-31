@@ -3,7 +3,7 @@ local UF = E:GetModule("UnitFrames")
 local LSM = E.Libs.LSM
 
 local unpack = unpack
-local ceil, max = math.ceil, math.max
+local ceil, max, min = math.ceil, math.max, math.min
 local find, format, split = string.find, string.format, string.split
 local sort = table.sort
 
@@ -139,6 +139,43 @@ function UF:Configure_AllAuras(frame)
 	UF:Configure_Auras(frame, 'Debuffs')
 end
 
+local function ResizeAuras(holder, count)
+	local rows = ceil(min(max(count, 1), holder.num) / holder.perrow)
+	holder:Height(holder.size * rows + holder.spacing * (rows - 1))
+end
+
+local sortFields = { TIME_REMAINING = "expiration", NAME = "spell", DURATION = "duration", PLAYER = "isPlayer" }
+
+local function SwapAuraOrder(auras)
+	local order = auras.sortOrder
+	for i = 1, order.count or 0 do
+		auras[i], order[i] = order[i], auras[i]
+	end
+end
+
+local function SortTimedAuras(auras)
+	local order = auras.sortOrder
+	local count = auras.visibleBuffs or auras.visibleDebuffs
+	local changed = order.count ~= count
+	for i = 1, count do
+		local button = auras[i]
+		local value = button[order.field]
+		if order[button] ~= value then
+			order[button] = value
+			changed = true
+		end
+	end
+
+	if not changed then
+		SwapAuraOrder(auras)
+		return
+	end
+
+	order.count = count
+	for i = 1, count do order[i] = auras[i] end
+	return UF.SortAuras(auras)
+end
+
 function UF:Configure_Auras(frame, auraType)
 	if not frame.VARIABLES_SET then return end
 
@@ -147,21 +184,30 @@ function UF:Configure_Auras(frame, auraType)
 	auraType = string.lower(auraType)
 	auras.db = db[auraType]
 
+	if frame:GetScript("OnUpdate") then
+		local field = sortFields[UF:NormalizeSortMethod(auras.db.sortMethod)]
+		auras.sortOrder = field and { field = field }
+		auras.PreUpdate = field and SwapAuraOrder
+		auras.PreSetPosition = field and SortTimedAuras
+	end
+
 	-- a zero in the profile turns the math below into a division by zero and NaNs the whole frame
 	local rows = max(auras.db.numrows or 1, 1)
 	local perrow = max(auras.db.perrow or 1, 1)
 	auras.forceShow = frame.forceShowAuras
+	auras.perrow = perrow
 	auras.num = perrow * rows
 
 	-- icons default to parent+1 and end up under the health bar; lift them over every text element
 	if frame.RaisedElementParent then
 		auras:SetFrameLevel(frame.RaisedElementParent:GetFrameLevel() + 10)
 	end
-	auras.size = auras.db.sizeOverride ~= 0 and auras.db.sizeOverride or ((((auras:GetWidth() - (auras.spacing*(auras.num/rows - 1))) / auras.num)) * rows)
 	auras.disableMouse = auras.db.clickThrough
 
+	local gaps = auras.spacing * (perrow - 1)
 	if auras.db.sizeOverride and auras.db.sizeOverride > 0 then
-		auras:Width(perrow * auras.db.sizeOverride)
+		auras.size = auras.db.sizeOverride
+		auras:Width(perrow * auras.size + gaps)
 	else
 		local totalWidth = frame.UNIT_WIDTH - frame.SPACING*2
 		if frame.USE_POWERBAR_OFFSET then
@@ -170,7 +216,8 @@ function UF:Configure_Auras(frame, auraType)
 				totalWidth = totalWidth - powerOffset
 			end
 		end
-		auras:Width(totalWidth)
+		auras:Width(max(totalWidth, perrow + gaps))
+		auras.size = (auras:GetWidth() - gaps) / perrow
 	end
 
 	local index = 1
@@ -207,7 +254,7 @@ function UF:Configure_Auras(frame, auraType)
 
 	auras:ClearAllPoints()
 	auras:Point(E.InversePoints[auras.db.anchorPoint], attachTo, auras.db.anchorPoint, x + auras.db.xOffset, y + auras.db.yOffset)
-	auras:Height(auras.size * rows)
+	ResizeAuras(auras, auras.num)
 	auras["growth-y"] = find(auras.db.anchorPoint, "TOP") and "UP" or "DOWN"
 	auras["growth-x"] = auras.db.anchorPoint == "LEFT" and "LEFT" or auras.db.anchorPoint == "RIGHT" and "RIGHT" or (find(auras.db.anchorPoint, "LEFT") and "RIGHT" or "LEFT")
 	auras.initialAnchor = E.InversePoints[auras.db.anchorPoint]
@@ -280,9 +327,9 @@ local function SortAurasByField(a, b, field, default)
 		local bValue = b[field] or default
 
 		if a:GetParent().db.sortDirection == "DESCENDING" then
-			return aValue < bValue
-		else
 			return aValue > bValue
+		else
+			return aValue < bValue
 		end
 	elseif a:IsShown() then
 		return true
@@ -322,13 +369,14 @@ function UF:SortAuras()
 	if not self.db then return end
 
 	--Sorting by Index is Default
-	if self.db.sortMethod == "TIME_REMAINING" then
+	local sortMethod = UF:NormalizeSortMethod(self.db.sortMethod)
+	if sortMethod == "TIME_REMAINING" then
 		sort(self, SortAurasByTime)
-	elseif self.db.sortMethod == "NAME" then
+	elseif sortMethod == "NAME" then
 		sort(self, SortAurasByName)
-	elseif self.db.sortMethod == "DURATION" then
+	elseif sortMethod == "DURATION" then
 		sort(self, SortAurasByDuration)
-	elseif self.db.sortMethod == "PLAYER" then
+	elseif sortMethod == "PLAYER" then
 		sort(self, SortAurasByCaster)
 	end
 
@@ -411,15 +459,6 @@ local function PositionAuras(target, other, count)
 	target:Point(source.point, source.attachTo, source.anchorPoint, source.xOffset, source.yOffset)
 end
 
-local function ResizeAuras(holder, db, count)
-	if count > 0 then
-		local numRows = ceil(count / max(db.perrow or 1, 1))
-		holder:Height(holder.size * (numRows > db.numrows and db.numrows or numRows))
-	else
-		holder:Height(holder.size)
-	end
-end
-
 function UF:UpdateBuffsHeaderPosition()
 	local parent = self:GetParent()
 	PositionAuras(parent.Buffs, parent.Debuffs, self.visibleDebuffs)
@@ -433,21 +472,21 @@ end
 function UF:UpdateBuffsPositionAndDebuffHeight()
 	local parent = self:GetParent()
 	PositionAuras(parent.Buffs, parent.Debuffs, self.visibleDebuffs)
-	ResizeAuras(parent.Debuffs, parent.db.debuffs, self.visibleDebuffs)
+	ResizeAuras(parent.Debuffs, self.visibleDebuffs)
 end
 
 function UF:UpdateDebuffsPositionAndBuffHeight()
 	local parent = self:GetParent()
 	PositionAuras(parent.Debuffs, parent.Buffs, self.visibleBuffs)
-	ResizeAuras(parent.Buffs, parent.db.buffs, self.visibleBuffs)
+	ResizeAuras(parent.Buffs, self.visibleBuffs)
 end
 
 function UF:UpdateBuffsHeight()
 	local parent = self:GetParent()
-	ResizeAuras(parent.Buffs, parent.db.buffs, self.visibleBuffs)
+	ResizeAuras(parent.Buffs, self.visibleBuffs)
 end
 
 function UF:UpdateDebuffsHeight()
 	local parent = self:GetParent()
-	ResizeAuras(parent.Debuffs, parent.db.debuffs, self.visibleDebuffs)
+	ResizeAuras(parent.Debuffs, self.visibleDebuffs)
 end

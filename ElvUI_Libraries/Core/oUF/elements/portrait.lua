@@ -63,7 +63,7 @@ local function Update(self, event, unit)
 				element:SetCamera(0)
 				element:SetPosition(0, 0, -1.5)
 				element:SetModel([[Interface\Buttons\TalkToMeQuestionMark.m2]])
-			elseif(element.guid ~= guid or event == 'UNIT_MODEL_CHANGED') then
+			elseif(element.guid ~= guid or not element.state or event == 'UNIT_MODEL_CHANGED') then
 				element:ClearModel()
 				element:SetUnit(unit)
 				element:SetModelScale(1)
